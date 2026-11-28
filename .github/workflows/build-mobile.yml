@@ -167,7 +167,12 @@ jobs:
 
           echo "### Android APK Signing Fingerprints (Thêm SHA-1 này vào Firebase Console -> Android App)" >> "$GITHUB_STEP_SUMMARY"
           echo '```text' >> "$GITHUB_STEP_SUMMARY"
-          keytool -printcert -jarfile "$OUT_APK" | grep -E "SHA1:|SHA256:|Owner:" | tee -a "$GITHUB_STEP_SUMMARY"
+          APKSIGNER_CHECK=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER_CHECK" ]; then
+            "$APKSIGNER_CHECK" verify --print-certs "$OUT_APK" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            keytool -printcert -jarfile "$OUT_APK" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" || true
+          fi
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Android APK Artifact

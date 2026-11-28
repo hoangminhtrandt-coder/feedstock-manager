@@ -342,4 +342,57 @@ describe('SQLite Local Persistence, History Preservation, UID Isolation & Sync Q
     expect(mergedDetail.totalReceived).toBe(1000);
     expect(mergedDetail.computedStatus).toBe('completed');
   });
+
+  it('merges remote receipts missing optional fields cleanly without SQLite constraint failures', async () => {
+    const uid = 'uid-null-safe';
+    const [bap] = await seedDefaultIngredientsLocal(uid, db);
+    const proposal = await createProposalLocal(
+      uid,
+      {
+        code: 'DX-SAFE',
+        title: 'Kiểm tra merge receipt thiếu trường',
+        startDate: '2026-11-28',
+        endDate: '2026-11-28',
+        createdByName: 'Android',
+        items: [
+          {
+            ingredientId: bap.id,
+            ingredientNameSnapshot: bap.name,
+            unitSnapshot: bap.unit,
+            proposedQuantity: 1000,
+          },
+        ],
+      },
+      db
+    );
+
+    const partialRemoteReceipt = {
+      id: 'rec-partial-1',
+      proposalId: proposal.id,
+      ownerUid: uid,
+      ingredientId: bap.id,
+      ingredientNameSnapshot: bap.name,
+      unitSnapshot: '',
+      receiptDate: '2026-11-28',
+      receivedAt: '',
+      quantity: 500,
+      createdByUid: '',
+      createdByName: '',
+      updatedByUid: '',
+      isDeleted: false,
+      createdAt: '2026-11-28T10:00:00.000Z',
+      updatedAt: '2026-11-28T10:00:00.000Z',
+      syncStatus: 'synced' as const,
+      version: 1,
+    } as unknown as Parameters<typeof mergeRemoteReceiptsLocal>[2][number];
+
+    const changed = await mergeRemoteReceiptsLocal(uid, proposal.id, [partialRemoteReceipt], db);
+    expect(changed).toBe(true);
+
+    const detail = (await getProposalDetailLocal(uid, proposal.id, db))!;
+    expect(detail.receipts).toHaveLength(1);
+    expect(detail.receipts[0].notes).toBe('');
+    expect(detail.receipts[0].unitSnapshot).toBe('Kg');
+    expect(detail.totalReceived).toBe(500);
+  });
 });

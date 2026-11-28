@@ -25,7 +25,10 @@ import {
   getFirebaseConfigurationIssues,
   isFirebaseConfigured,
 } from '@/services/firebase/config';
-import { subscribeToUserWorkspace } from '@/services/firebase/firestoreService';
+import {
+  pullRemoteWorkspace,
+  subscribeToUserWorkspace,
+} from '@/services/firebase/firestoreService';
 import { setLastSignedInUid } from '@/services/storage/preferences';
 import { syncCoordinator, type SyncStatusSnapshot } from '@/services/sync/syncEngine';
 import type { UserProfile } from '@/types';
@@ -70,6 +73,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const firebaseIssues = useMemo(() => getFirebaseConfigurationIssues(), []);
   const workspaceUnsubRef = useRef<(() => void) | null>(null);
   const currentUidRef = useRef<string | null>(null);
+  const lastPullAtRef = useRef<number>(0);
 
   const bumpRevision = useCallback(() => {
     setDataRevision((prev) => prev + 1);
@@ -139,8 +143,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (err.message.toLowerCase().includes('permission')) {
               setAuthError('Không có quyền truy cập dữ liệu hoặc phiên đã hết hạn.');
             }
+            syncCoordinator.reportExternalError(err.message);
           }
         );
+
+        try {
+          const pulledChanged = await pullRemoteWorkspace(profileToSave.uid);
+          lastPullAtRef.current = Date.now();
+          if (pulledChanged) {
+            bumpRevision();
+            void syncCoordinator.emitStatus();
+          }
+        } catch {
+          // Listener / manual refresh will retry when network recovers
+        }
       },
       (err) => {
         setAuthError(translateAuthError(err));
@@ -158,15 +174,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [bumpRevision]);
 
-  // Flush pending sync queue when app returns to foreground
+  // Two-way sync when app returns to foreground (reconciles suspended mobile listeners)
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
-      if (nextState === 'active' && currentUidRef.current) {
-        void syncCoordinator.flushQueue({ retryFailed: false });
+      const uid = currentUidRef.current;
+      if (nextState === 'active' && uid) {
+        void (async () => {
+          await syncCoordinator.flushQueue({ retryFailed: true });
+          const now = Date.now();
+          if (now - lastPullAtRef.current >= 5000) {
+            lastPullAtRef.current = now;
+            try {
+              const pulledChanged = await pullRemoteWorkspace(uid);
+              if (pulledChanged) {
+                bumpRevision();
+                await syncCoordinator.emitStatus();
+              }
+            } catch {
+              // Non-fatal while offline
+            }
+          }
+        })();
       }
     });
     return () => sub.remove();
-  }, []);
+  }, [bumpRevision]);
 
   const signInWithGoogle = useCallback(async () => {
     setIsSigningIn(true);
@@ -196,9 +228,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const triggerManualSync = useCallback(async () => {
-    const res = await syncCoordinator.flushQueue({ retryFailed: true });
+    const pushSnap = await syncCoordinator.flushQueue({ retryFailed: true });
+    const uid = currentUidRef.current;
+    if (uid && pushSnap.isOnline) {
+      try {
+        await pullRemoteWorkspace(uid);
+        lastPullAtRef.current = Date.now();
+      } catch (err) {
+        syncCoordinator.reportExternalError(
+          err instanceof Error ? err.message : 'Không thể tải dữ liệu mới từ Firebase'
+        );
+      }
+    }
     bumpRevision();
-    return res;
+    return syncCoordinator.getSnapshot();
   }, [bumpRevision]);
 
   const notifyLocalDataChanged = useCallback(() => {

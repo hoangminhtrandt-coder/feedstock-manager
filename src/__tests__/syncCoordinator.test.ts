@@ -127,4 +127,51 @@ describe('SyncCoordinator Offline Queue, Auto-Reconnect & Deduplication (Tests 1
     expect(queueRows.some((q) => q.entityId === created.id)).toBe(true);
     expect(queueRows.some((q) => q.entityId === extra.id)).toBe(true);
   });
+
+  it('drains new mutations queued while an earlier flush is in progress without stranding them', async () => {
+    const uid = 'uid-concurrent-flush';
+    (Network.getNetworkStateAsync as jest.Mock).mockResolvedValue({
+      isConnected: true,
+      isInternetReachable: true,
+    });
+
+    await syncCoordinator.startForUser(uid);
+    const first = await createIngredientLocal(
+      uid,
+      { name: 'Bột xương thịt', unit: 'Kg' },
+      mockActiveTestDb
+    );
+
+    let releaseFirstPush!: () => void;
+    const firstPushGate = new Promise<void>((resolve) => {
+      releaseFirstPush = resolve;
+    });
+
+    (pushSyncQueueItemRemote as jest.Mock)
+      .mockImplementationOnce(async () => {
+        await firstPushGate;
+      })
+      .mockResolvedValue(undefined);
+
+    const flushPromise = syncCoordinator.flushQueue();
+    await new Promise((r) => setTimeout(r, 10));
+
+    // Enqueue second item while first item is still mid-upload and trigger another flush
+    const second = await createIngredientLocal(
+      uid,
+      { name: 'Dầu cá biển', unit: 'Kg' },
+      mockActiveTestDb
+    );
+    void syncCoordinator.flushQueue();
+
+    releaseFirstPush();
+    const finalSnap = await flushPromise;
+
+    expect(finalSnap.pendingCount).toBe(0);
+    expect(finalSnap.failedCount).toBe(0);
+
+    const syncedRows = await listSyncQueueLocal(uid, ['synced'], mockActiveTestDb);
+    expect(syncedRows.some((q) => q.entityId === first.id)).toBe(true);
+    expect(syncedRows.some((q) => q.entityId === second.id)).toBe(true);
+  });
 });

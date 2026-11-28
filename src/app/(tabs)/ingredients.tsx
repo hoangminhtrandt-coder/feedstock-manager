@@ -28,9 +28,10 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import type { Ingredient } from '@/types';
 
 export default function IngredientsScreen() {
-  const { user, notifyLocalDataChanged } = useAuthSession();
+  const { user, notifyLocalDataChanged, triggerManualSync } = useAuthSession();
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 200);
   const [onlyActive, setOnlyActive] = useState(false);
@@ -113,8 +114,18 @@ export default function IngredientsScreen() {
             paddingRight: Math.max(16, insets.right + 8),
           },
         ]}
-        refreshing={false}
-        onRefresh={() => void reload()}
+        refreshing={refreshing}
+        onRefresh={() => {
+          void (async () => {
+            setRefreshing(true);
+            try {
+              await triggerManualSync();
+              await reload();
+            } finally {
+              setRefreshing(false);
+            }
+          })();
+        }}
         ListHeaderComponent={
           <View style={styles.header}>
             <SyncStatusBanner />

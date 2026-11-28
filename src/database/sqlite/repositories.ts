@@ -1,7 +1,11 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { DEFAULT_INGREDIENTS, DEFAULT_UNIT } from '@/constants';
 import { getDatabase } from '@/database/sqlite/client';
-import { calculateProposalStatus, calculateTotalReceived } from '@/models/calculations';
+import {
+  calculateProposalStatus,
+  calculateTotalReceived,
+  groupReceiptsForProposalItems,
+} from '@/models/calculations';
 import type {
   Ingredient,
   Proposal,
@@ -277,17 +281,14 @@ async function recomputeAndPersistProposalStatus(
     [proposalId, ownerUid]
   );
 
-  const receiptsByIng = new Map<string, Receipt[]>();
-  for (const r of receiptRows.map(mapReceipt)) {
-    const arr = receiptsByIng.get(r.ingredientId) ?? [];
-    arr.push(r);
-    receiptsByIng.set(r.ingredientId, arr);
-  }
+  const items = itemRows.map(mapProposalItem);
+  const receipts = receiptRows.map(mapReceipt);
+  const receiptsByIng = groupReceiptsForProposalItems(items, receipts);
 
   const nextStatus = calculateProposalStatus(
-    itemRows.map((item) => ({
-      proposedQuantity: item.proposed_quantity,
-      totalReceived: calculateTotalReceived(receiptsByIng.get(item.ingredient_id) ?? []),
+    items.map((item) => ({
+      proposedQuantity: item.proposedQuantity,
+      totalReceived: calculateTotalReceived(receiptsByIng.get(item.ingredientId) ?? []),
     }))
   );
 
@@ -816,12 +817,7 @@ export async function listProposalsWithSummaryLocal(
     const items = itemsByProposal.get(proposal.id) ?? [];
     const receipts = receiptsByProposal.get(proposal.id) ?? [];
 
-    const receiptsByIng = new Map<string, Receipt[]>();
-    for (const r of receipts) {
-      const arr = receiptsByIng.get(r.ingredientId) ?? [];
-      arr.push(r);
-      receiptsByIng.set(r.ingredientId, arr);
-    }
+    const receiptsByIng = groupReceiptsForProposalItems(items, receipts);
 
     let totalProposed = 0;
     let totalReceived = 0;
@@ -880,13 +876,7 @@ export async function getProposalDetailLocal(
   const proposal = mapProposal(pRow);
   const items = itemRows.map(mapProposalItem);
   const receipts = receiptRows.map(mapReceipt);
-
-  const receiptsByIng = new Map<string, Receipt[]>();
-  for (const r of receipts) {
-    const arr = receiptsByIng.get(r.ingredientId) ?? [];
-    arr.push(r);
-    receiptsByIng.set(r.ingredientId, arr);
-  }
+  const receiptsByIng = groupReceiptsForProposalItems(items, receipts);
 
   let totalProposed = 0;
   let totalReceived = 0;
@@ -1511,25 +1501,34 @@ export async function markSyncQueueItemResult(
     if (result.ok) {
       await txn.runAsync(
         `UPDATE sync_queue SET status = 'synced', last_error = NULL, updated_at = ?, synced_at = ?
-         WHERE id = ? AND owner_uid = ?`,
-        [now, now, queueItem.id, ownerUid]
+         WHERE id = ? AND owner_uid = ? AND updated_at = ?`,
+        [now, now, queueItem.id, ownerUid, queueItem.updatedAt]
       );
 
-      if (queueItem.entityType === 'ingredient') {
-        await txn.runAsync(
-          `UPDATE ingredients SET sync_status = 'synced' WHERE id = ? AND owner_uid = ?`,
-          [queueItem.entityId, ownerUid]
-        );
-      } else if (queueItem.entityType === 'proposal') {
-        await txn.runAsync(
-          `UPDATE proposals SET sync_status = 'synced' WHERE id = ? AND owner_uid = ?`,
-          [queueItem.entityId, ownerUid]
-        );
-      } else if (queueItem.entityType === 'receipt') {
-        await txn.runAsync(
-          `UPDATE receipts SET sync_status = 'synced' WHERE id = ? AND owner_uid = ?`,
-          [queueItem.entityId, ownerUid]
-        );
+      const stillPendingRow = await txn.getFirstAsync<{ cnt: number }>(
+        `SELECT COUNT(*) as cnt FROM sync_queue
+         WHERE owner_uid = ? AND entity_type = ? AND entity_id = ? AND status = 'pending'`,
+        [ownerUid, queueItem.entityType, queueItem.entityId]
+      );
+      const hasNewerPending = (stillPendingRow?.cnt ?? 0) > 0;
+
+      if (!hasNewerPending) {
+        if (queueItem.entityType === 'ingredient') {
+          await txn.runAsync(
+            `UPDATE ingredients SET sync_status = 'synced' WHERE id = ? AND owner_uid = ?`,
+            [queueItem.entityId, ownerUid]
+          );
+        } else if (queueItem.entityType === 'proposal') {
+          await txn.runAsync(
+            `UPDATE proposals SET sync_status = 'synced' WHERE id = ? AND owner_uid = ?`,
+            [queueItem.entityId, ownerUid]
+          );
+        } else if (queueItem.entityType === 'receipt') {
+          await txn.runAsync(
+            `UPDATE receipts SET sync_status = 'synced' WHERE id = ? AND owner_uid = ?`,
+            [queueItem.entityId, ownerUid]
+          );
+        }
       }
 
       await txn.runAsync(
@@ -1777,7 +1776,20 @@ export async function mergeRemoteReceiptsLocal(
     if (!proposalExists) return;
 
     for (const r of remoteReceipts) {
-      if (r.ownerUid !== ownerUid) continue;
+      const resolvedOwner = r.ownerUid || ownerUid;
+      if (resolvedOwner !== ownerUid) continue;
+      const resolvedProposalId = r.proposalId || proposalId;
+      const safeCreatedAt = r.createdAt || getCurrentIsoTimestamp();
+      const safeUpdatedAt = r.updatedAt || safeCreatedAt;
+      const safeReceivedAt = r.receivedAt || safeCreatedAt;
+      const safeVersion = Number.isFinite(r.version) ? r.version : 1;
+      const safeCreatedByUid = r.createdByUid || ownerUid;
+      const safeUpdatedByUid = r.updatedByUid || safeCreatedByUid;
+      const safeCreatedByName = r.createdByName || 'Người dùng';
+      const safeNotes = r.notes ?? '';
+      const safeUnit = r.unitSnapshot || DEFAULT_UNIT;
+      const safeIsDeleted = Boolean(r.isDeleted);
+
       const local = await txn.getFirstAsync<{
         sync_status: SyncStatus;
         updated_at: string;
@@ -1793,9 +1805,9 @@ export async function mergeRemoteReceiptsLocal(
       if (
         local &&
         local.sync_status === 'synced' &&
-        local.version === r.version &&
-        local.updated_at === r.updatedAt &&
-        (local.is_deleted === 1) === Boolean(r.isDeleted)
+        local.version === safeVersion &&
+        local.updated_at === safeUpdatedAt &&
+        (local.is_deleted === 1) === safeIsDeleted
       ) {
         continue;
       }
@@ -1822,22 +1834,22 @@ export async function mergeRemoteReceiptsLocal(
           version = excluded.version`,
         [
           r.id,
-          r.proposalId,
-          r.ownerUid,
+          resolvedProposalId,
+          ownerUid,
           r.ingredientId,
           r.ingredientNameSnapshot,
-          r.unitSnapshot,
+          safeUnit,
           r.receiptDate,
-          r.receivedAt,
+          safeReceivedAt,
           roundQuantity(r.quantity),
-          r.notes,
-          r.createdByUid,
-          r.createdByName,
-          r.updatedByUid,
-          r.isDeleted ? 1 : 0,
-          r.createdAt,
-          r.updatedAt,
-          r.version,
+          safeNotes,
+          safeCreatedByUid,
+          safeCreatedByName,
+          safeUpdatedByUid,
+          safeIsDeleted ? 1 : 0,
+          safeCreatedAt,
+          safeUpdatedAt,
+          safeVersion,
         ]
       );
       didChange = true;

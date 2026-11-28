@@ -28,6 +28,8 @@ class SyncCoordinator {
   private listeners = new Set<SyncListener>();
   private networkSub: { remove: () => void } | null = null;
   private inflightFlush: Promise<SyncStatusSnapshot> | null = null;
+  private pendingReschedule = false;
+  private pendingRetryFailed = false;
   private scheduledTimer: ReturnType<typeof setTimeout> | null = null;
 
   public subscribe(listener: SyncListener): () => void {
@@ -59,14 +61,21 @@ class SyncCoordinator {
 
     await this.emitStatus();
     if (this.isOnline) {
-      await this.flushQueue({ retryFailed: false });
+      await this.flushQueue({ retryFailed: true });
     }
+  }
+
+  public reportExternalError(message: string | null): void {
+    this.lastError = message;
+    void this.emitStatus();
   }
 
   public stop(): void {
     this.activeUid = null;
     this.isSyncing = false;
     this.lastError = null;
+    this.pendingReschedule = false;
+    this.pendingRetryFailed = false;
     if (this.scheduledTimer) {
       clearTimeout(this.scheduledTimer);
       this.scheduledTimer = null;
@@ -125,6 +134,10 @@ class SyncCoordinator {
 
   public async flushQueue(options?: { retryFailed?: boolean }): Promise<SyncStatusSnapshot> {
     if (this.inflightFlush) {
+      this.pendingReschedule = true;
+      if (options?.retryFailed) {
+        this.pendingRetryFailed = true;
+      }
       return this.inflightFlush;
     }
 
@@ -134,7 +147,7 @@ class SyncCoordinator {
     return this.inflightFlush;
   }
 
-  private async runFlush(retryFailed: boolean): Promise<SyncStatusSnapshot> {
+  private async runFlush(initialRetryFailed: boolean): Promise<SyncStatusSnapshot> {
     const uid = this.activeUid;
     if (!uid) {
       return this.getSnapshot();
@@ -153,22 +166,43 @@ class SyncCoordinator {
     await this.emitStatus();
 
     try {
-      if (retryFailed) {
-        await retryFailedSyncItemsLocal(uid);
-      }
+      let retryFailed = initialRetryFailed;
+      // Keep draining while mutations added mid-flight are waiting in the queue
+      for (let pass = 0; pass < 10; pass += 1) {
+        this.pendingReschedule = false;
+        const shouldRetry = retryFailed || this.pendingRetryFailed;
+        this.pendingRetryFailed = false;
+        retryFailed = false;
 
-      const pendingItems = await listSyncQueueLocal(uid, ['pending']);
-      for (const queueItem of pendingItems) {
-        if (this.activeUid !== uid) {
-          break;
+        if (shouldRetry) {
+          await retryFailedSyncItemsLocal(uid);
         }
-        try {
-          await pushSyncQueueItemRemote(uid, queueItem);
-          await markSyncQueueItemResult(uid, queueItem, { ok: true });
-        } catch (err) {
-          const message = err instanceof Error ? err.message : 'Lỗi đồng bộ dữ liệu';
-          this.lastError = message;
-          await markSyncQueueItemResult(uid, queueItem, { ok: false, error: message });
+
+        const pendingItems = await listSyncQueueLocal(uid, ['pending']);
+        if (pendingItems.length === 0) {
+          if (!this.pendingReschedule) {
+            break;
+          }
+          continue;
+        }
+
+        for (const queueItem of pendingItems) {
+          if (this.activeUid !== uid) {
+            break;
+          }
+          try {
+            await pushSyncQueueItemRemote(uid, queueItem);
+            await markSyncQueueItemResult(uid, queueItem, { ok: true });
+          } catch (err) {
+            const message = err instanceof Error ? err.message : 'Lỗi đồng bộ dữ liệu';
+            this.lastError = message;
+            await markSyncQueueItemResult(uid, queueItem, { ok: false, error: message });
+          }
+        }
+
+        const remainingPending = await listSyncQueueLocal(uid, ['pending']);
+        if (remainingPending.length === 0 && !this.pendingReschedule) {
+          break;
         }
       }
     } finally {

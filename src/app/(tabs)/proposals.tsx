@@ -28,10 +28,11 @@ type DateFilterMode = 'all' | 'day' | 'month' | 'year';
 
 export default function ProposalsScreen() {
   const router = useRouter();
-  const { user, notifyLocalDataChanged } = useAuthSession();
+  const { user, notifyLocalDataChanged, triggerManualSync } = useAuthSession();
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { proposals, loading, reload } = useProposals();
+  const [refreshing, setRefreshing] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearch = useDebounce(searchQuery, 200);
@@ -112,8 +113,18 @@ export default function ProposalsScreen() {
             paddingRight: Math.max(16, insets.right + 8),
           },
         ]}
-        onRefresh={() => void reload()}
-        refreshing={false}
+        onRefresh={() => {
+          void (async () => {
+            setRefreshing(true);
+            try {
+              await triggerManualSync();
+              await reload();
+            } finally {
+              setRefreshing(false);
+            }
+          })();
+        }}
+        refreshing={refreshing}
         ListHeaderComponent={
           <View style={styles.headerBlock}>
             <SyncStatusBanner />

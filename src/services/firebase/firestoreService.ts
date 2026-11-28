@@ -4,19 +4,22 @@ import {
   getDoc,
   getDocs,
   onSnapshot,
-  runTransaction,
   setDoc,
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { FIRESTORE_COLLECTIONS } from '@/constants';
+import { DEFAULT_UNIT, FIRESTORE_COLLECTIONS } from '@/constants';
 import {
   mergeRemoteIngredientsLocal,
   mergeRemoteProposalsLocal,
   mergeRemoteReceiptsLocal,
   upsertUserProfileLocal,
 } from '@/database/sqlite/repositories';
-import { calculateProposalStatus, calculateTotalReceived } from '@/models/calculations';
+import {
+  calculateProposalStatus,
+  calculateTotalReceived,
+  groupReceiptsForProposalItems,
+} from '@/models/calculations';
 import { getFirebaseFirestore, isFirebaseConfigured } from '@/services/firebase/config';
 import type {
   Ingredient,
@@ -99,13 +102,79 @@ function proposalReceiptDocRef(uid: string, proposalId: string, receiptId: strin
   return doc(proposalReceiptsColRef(uid, proposalId), receiptId);
 }
 
+function mapRemoteIngredientDoc(id: string, data: Partial<Ingredient>, uid: string): Ingredient {
+  return {
+    id,
+    ownerUid: uid,
+    name: data.name ?? '',
+    unit: data.unit ?? DEFAULT_UNIT,
+    isActive: data.isActive ?? true,
+    isDeleted: data.isDeleted ?? false,
+    createdAt: data.createdAt ?? getCurrentIsoTimestamp(),
+    updatedAt: data.updatedAt ?? data.createdAt ?? getCurrentIsoTimestamp(),
+    syncStatus: 'synced',
+    version: data.version ?? 1,
+  };
+}
+
+function mapRemoteProposalDoc(id: string, data: Partial<Proposal>, uid: string): Proposal {
+  const now = getCurrentIsoTimestamp();
+  return {
+    id,
+    ownerUid: uid,
+    code: data.code ?? '',
+    title: data.title ?? '',
+    startDate: data.startDate ?? '',
+    endDate: data.endDate ?? '',
+    notes: data.notes ?? '',
+    createdByUid: data.createdByUid ?? uid,
+    createdByName: data.createdByName ?? 'Người dùng',
+    status: data.status ?? 'in_progress',
+    sharedWithUids: Array.isArray(data.sharedWithUids) ? data.sharedWithUids : [],
+    isDeleted: data.isDeleted ?? false,
+    createdAt: data.createdAt ?? now,
+    updatedAt: data.updatedAt ?? data.createdAt ?? now,
+    syncStatus: 'synced',
+    version: data.version ?? 1,
+  };
+}
+
+function mapRemoteReceiptDoc(
+  id: string,
+  data: Partial<Receipt>,
+  uid: string,
+  proposalId: string
+): Receipt {
+  const createdAt = data.createdAt ?? getCurrentIsoTimestamp();
+  return {
+    id,
+    proposalId,
+    ownerUid: uid,
+    ingredientId: data.ingredientId ?? '',
+    ingredientNameSnapshot: data.ingredientNameSnapshot ?? '',
+    unitSnapshot: data.unitSnapshot ?? DEFAULT_UNIT,
+    receiptDate: data.receiptDate ?? '',
+    receivedAt: data.receivedAt ?? createdAt,
+    quantity: roundQuantity(Number(data.quantity ?? 0)),
+    notes: data.notes ?? '',
+    createdByUid: data.createdByUid ?? uid,
+    createdByName: data.createdByName ?? 'Người dùng',
+    updatedByUid: data.updatedByUid ?? data.createdByUid ?? uid,
+    isDeleted: data.isDeleted ?? false,
+    createdAt,
+    updatedAt: data.updatedAt ?? createdAt,
+    syncStatus: 'synced',
+    version: data.version ?? 1,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Profile Sync
 // ---------------------------------------------------------------------------
 
 export async function ensureUserProfileRemote(profile: UserProfile): Promise<void> {
   if (!isFirebaseConfigured()) return;
-  const db = getFirebaseFirestore();
+  getFirebaseFirestore();
   await setDoc(
     userRootRef(profile.uid),
     { uid: profile.uid, updatedAt: getCurrentIsoTimestamp() },
@@ -130,66 +199,65 @@ export async function ensureUserProfileRemote(profile: UserProfile): Promise<voi
     await setDoc(pRef, merged, { merge: true });
     await upsertUserProfileLocal(merged, false);
   }
-  void db;
 }
 
 // ---------------------------------------------------------------------------
-// Queue Push Operations (Idempotent & Conflict-Aware)
+// Queue Push Operations (Idempotent, Non-Brittle & Conflict-Aware)
 // ---------------------------------------------------------------------------
 
 async function pushIngredientMutation(uid: string, item: SyncQueueItem): Promise<void> {
-  const db = getFirebaseFirestore();
   const payload = JSON.parse(item.payloadJson) as Ingredient;
   if (payload.ownerUid !== uid) {
     throw new Error('Từ chối đồng bộ dữ liệu không thuộc tài khoản hiện tại');
   }
 
   const ref = ingredientDocRef(uid, item.entityId);
+  const snap = await getDoc(ref);
 
-  await runTransaction(db, async (txn) => {
-    const snap = await txn.get(ref);
-    if (snap.exists()) {
-      const remote = snap.data() as Partial<Ingredient>;
-      // Conflict resolution: preserve newer remote edit unless local timestamp is newer
-      if (
-        remote.updatedAt &&
-        payload.updatedAt &&
-        remote.updatedAt > payload.updatedAt &&
-        (remote.version ?? 0) >= payload.version
-      ) {
-        return;
-      }
+  if (snap.exists()) {
+    const remote = snap.data() as Partial<Ingredient>;
+    if (
+      remote.updatedAt &&
+      payload.updatedAt &&
+      remote.updatedAt > payload.updatedAt &&
+      (remote.version ?? 0) >= payload.version
+    ) {
+      return;
     }
+  }
 
-    if (item.operation === 'DELETE') {
-      txn.set(
-        ref,
-        {
-          isDeleted: true,
-          isActive: false,
-          updatedAt: payload.updatedAt,
-          version: payload.version,
-        },
-        { merge: true }
-      );
-    } else {
-      txn.set(
-        ref,
-        {
-          id: payload.id,
-          ownerUid: uid,
-          name: payload.name,
-          unit: payload.unit,
-          isActive: payload.isActive,
-          isDeleted: payload.isDeleted,
-          createdAt: payload.createdAt,
-          updatedAt: payload.updatedAt,
-          version: payload.version,
-        },
-        { merge: true }
-      );
+  if (item.operation === 'DELETE') {
+    if (!snap.exists()) {
+      return;
     }
-  });
+    await setDoc(
+      ref,
+      {
+        isDeleted: true,
+        isActive: false,
+        updatedAt: payload.updatedAt,
+        version: payload.version,
+      },
+      { merge: true }
+    );
+    return;
+  }
+
+  await setDoc(
+    ref,
+    {
+      id: payload.id,
+      ownerUid: uid,
+      name: payload.name,
+      unit: payload.unit,
+      isActive: payload.isActive,
+      isDeleted: payload.isDeleted,
+      createdAt: payload.createdAt,
+      updatedAt: payload.updatedAt,
+      version: payload.version,
+    },
+    { merge: true }
+  );
 }
 
 async function pushProposalMutation(uid: string, item: SyncQueueItem): Promise<void> {
@@ -205,8 +273,13 @@ async function pushProposalMutation(uid: string, item: SyncQueueItem): Promise<v
     if (payload.ownerUid !== uid) {
       throw new Error('Từ chối xóa phiếu không thuộc tài khoản hiện tại');
     }
+    const pRef = proposalDocRef(uid, payload.id);
+    const snap = await getDoc(pRef);
+    if (!snap.exists()) {
+      return;
+    }
     await setDoc(
-      proposalDocRef(uid, payload.id),
+      pRef,
       {
         isDeleted: true,
         updatedAt: payload.updatedAt,
@@ -294,7 +367,6 @@ async function pushProposalMutation(uid: string, item: SyncQueueItem): Promise<v
 }
 
 async function pushReceiptMutation(uid: string, item: SyncQueueItem): Promise<void> {
-  const db = getFirebaseFirestore();
   const payload = JSON.parse(item.payloadJson) as Receipt & { proposalId: string };
   if (payload.ownerUid !== uid) {
     throw new Error('Từ chối đồng bộ giao dịch không thuộc tài khoản hiện tại');
@@ -304,83 +376,74 @@ async function pushReceiptMutation(uid: string, item: SyncQueueItem): Promise<vo
   const rRef = proposalReceiptDocRef(uid, proposalId, item.entityId);
   const pRef = proposalDocRef(uid, proposalId);
 
-  const itemsSnap = await getDocs(proposalItemsColRef(uid, proposalId));
-  const receiptsSnap = await getDocs(proposalReceiptsColRef(uid, proposalId));
-
-  await runTransaction(db, async (txn) => {
-    const remoteReceiptSnap = await txn.get(rRef);
-    if (remoteReceiptSnap.exists()) {
-      const remote = remoteReceiptSnap.data() as Partial<Receipt>;
-      if (
-        remote.updatedAt &&
-        payload.updatedAt &&
-        remote.updatedAt > payload.updatedAt &&
-        (remote.version ?? 0) >= payload.version
-      ) {
-        return;
-      }
+  const remoteReceiptSnap = await getDoc(rRef);
+  if (remoteReceiptSnap.exists()) {
+    const remote = remoteReceiptSnap.data() as Partial<Receipt>;
+    if (
+      remote.updatedAt &&
+      payload.updatedAt &&
+      remote.updatedAt > payload.updatedAt &&
+      (remote.version ?? 0) >= payload.version
+    ) {
+      return;
     }
+  }
 
-    if (item.operation === 'DELETE') {
-      txn.set(
-        rRef,
-        {
-          isDeleted: true,
-          updatedByUid: uid,
-          updatedAt: payload.updatedAt,
-          version: payload.version,
-        },
-        { merge: true }
-      );
-    } else {
-      txn.set(
-        rRef,
-        {
-          id: payload.id,
-          proposalId,
-          ownerUid: uid,
-          ingredientId: payload.ingredientId,
-          ingredientNameSnapshot: payload.ingredientNameSnapshot,
-          unitSnapshot: payload.unitSnapshot,
-          receiptDate: payload.receiptDate,
-          receivedAt: payload.receivedAt,
-          quantity: roundQuantity(payload.quantity),
-          notes: payload.notes,
-          createdByUid: payload.createdByUid || uid,
-          createdByName: payload.createdByName,
-          updatedByUid: uid,
-          isDeleted: payload.isDeleted,
-          createdAt: payload.createdAt,
-          updatedAt: payload.updatedAt,
-          version: payload.version,
-        },
-        { merge: true }
-      );
+  if (item.operation === 'DELETE') {
+    if (!remoteReceiptSnap.exists()) {
+      return;
     }
+    await setDoc(
+      rRef,
+      {
+        isDeleted: true,
+        updatedByUid: uid,
+        updatedAt: payload.updatedAt,
+        version: payload.version,
+      },
+      { merge: true }
+    );
+  } else {
+    await setDoc(
+      rRef,
+      {
+        id: payload.id,
+        proposalId,
+        ownerUid: uid,
+        ingredientId: payload.ingredientId,
+        ingredientNameSnapshot: payload.ingredientNameSnapshot,
+        unitSnapshot: payload.unitSnapshot || DEFAULT_UNIT,
+        receiptDate: payload.receiptDate,
+        receivedAt: payload.receivedAt || payload.createdAt,
+        quantity: roundQuantity(payload.quantity),
+        notes: payload.notes ?? '',
+        createdByUid: payload.createdByUid || uid,
+        createdByName: payload.createdByName || 'Người dùng',
+        updatedByUid: uid,
+        isDeleted: Boolean(payload.isDeleted),
+        createdAt: payload.createdAt,
+        updatedAt: payload.updatedAt,
+        version: payload.version ?? 1,
+      },
+      { merge: true }
+    );
+  }
 
-    // Recompute parent proposal status transactionally using current items + merged receipt state
+  // Refresh remote proposal status best-effort without letting parent contention abort the receipt push
+  try {
+    const pSnap = await getDoc(pRef);
+    if (!pSnap.exists()) return;
+
+    const [itemsSnap, receiptsSnap] = await Promise.all([
+      getDocs(proposalItemsColRef(uid, proposalId)),
+      getDocs(proposalReceiptsColRef(uid, proposalId)),
+    ]);
+
     const items = itemsSnap.docs.map((d) => d.data() as ProposalItem);
-    const receiptMap = new Map<string, Receipt>();
-    for (const d of receiptsSnap.docs) {
-      receiptMap.set(d.id, d.data() as Receipt);
-    }
-
-    if (item.operation === 'DELETE') {
-      const existing = receiptMap.get(item.entityId);
-      if (existing) {
-        receiptMap.set(item.entityId, { ...existing, isDeleted: true });
-      }
-    } else {
-      receiptMap.set(item.entityId, payload);
-    }
-
-    const byIng = new Map<string, Receipt[]>();
-    for (const r of receiptMap.values()) {
-      if (r.isDeleted) continue;
-      const arr = byIng.get(r.ingredientId) ?? [];
-      arr.push(r);
-      byIng.set(r.ingredientId, arr);
-    }
+    const receipts = receiptsSnap.docs.map((d) =>
+      mapRemoteReceiptDoc(d.id, d.data() as Partial<Receipt>, uid, proposalId)
+    );
+    const byIng = groupReceiptsForProposalItems(items, receipts);
 
     const computedStatus = calculateProposalStatus(
       items.map((line) => ({
@@ -389,7 +452,7 @@ async function pushReceiptMutation(uid: string, item: SyncQueueItem): Promise<vo
       }))
     );
 
-    txn.set(
+    await setDoc(
       pRef,
       {
         status: computedStatus,
@@ -397,7 +460,9 @@ async function pushReceiptMutation(uid: string, item: SyncQueueItem): Promise<vo
       },
       { merge: true }
     );
-  });
+  } catch {
+    // Non-fatal: each device derives live proposal status locally and onSnapshot reconciles
+  }
 }
 
 export async function pushSyncQueueItemRemote(
@@ -427,6 +492,73 @@ export async function pushSyncQueueItemRemote(
 }
 
 // ---------------------------------------------------------------------------
+// Explicit Full Two-Way Pull (Catch-up on Startup, Foreground & Refresh)
+// ---------------------------------------------------------------------------
+
+export async function pullRemoteWorkspace(uid: string): Promise<boolean> {
+  if (!isFirebaseConfigured()) {
+    return false;
+  }
+
+  let anyChanged = false;
+
+  // 1. Pull & merge ingredients first
+  const ingSnap = await getDocs(ingredientsColRef(uid));
+  const remoteIngredients = ingSnap.docs.map((d) =>
+    mapRemoteIngredientDoc(d.id, d.data() as Partial<Ingredient>, uid)
+  );
+  if (remoteIngredients.length > 0) {
+    const ingChanged = await mergeRemoteIngredientsLocal(uid, remoteIngredients);
+    if (ingChanged) anyChanged = true;
+  }
+
+  // 2. Pull proposals and their items + receipts in parallel
+  const propSnap = await getDocs(proposalsColRef(uid));
+  const fetchedDetails = await Promise.all(
+    propSnap.docs.map(async (pDoc) => {
+      const proposalId = pDoc.id;
+      const proposal = mapRemoteProposalDoc(proposalId, pDoc.data() as Partial<Proposal>, uid);
+      const [itemsSnap, receiptsSnap] = await Promise.all([
+        getDocs(proposalItemsColRef(uid, proposalId)),
+        getDocs(proposalReceiptsColRef(uid, proposalId)),
+      ]);
+      const items = itemsSnap.docs.map((it) => ({
+        ...(it.data() as ProposalItem),
+        id: it.id,
+        proposalId,
+        ownerUid: uid,
+      }));
+      const receipts = receiptsSnap.docs.map((rDoc) =>
+        mapRemoteReceiptDoc(rDoc.id, rDoc.data() as Partial<Receipt>, uid, proposalId)
+      );
+      return { proposal, items, receipts };
+    })
+  );
+
+  // 3. Persist proposals + items FIRST so foreign keys / proposal existence ALWAYS hold for receipts
+  if (fetchedDetails.length > 0) {
+    const propChanged = await mergeRemoteProposalsLocal(
+      uid,
+      fetchedDetails.map((d) => ({ proposal: d.proposal, items: d.items }))
+    );
+    if (propChanged) anyChanged = true;
+
+    for (const detail of fetchedDetails) {
+      if (detail.receipts.length > 0) {
+        const recChanged = await mergeRemoteReceiptsLocal(
+          uid,
+          detail.proposal.id,
+          detail.receipts
+        );
+        if (recChanged) anyChanged = true;
+      }
+    }
+  }
+
+  return anyChanged;
+}
+
+// ---------------------------------------------------------------------------
 // Real-time Pull Subscriptions
 // ---------------------------------------------------------------------------
 
@@ -439,24 +571,74 @@ export function subscribeToUserWorkspace(
     return () => {};
   }
 
+  let disposed = false;
   const proposalSubUnsubs = new Map<string, { items: Unsubscribe; receipts: Unsubscribe }>();
+
+  const attachProposalSubListeners = (proposalId: string) => {
+    if (disposed || proposalSubUnsubs.has(proposalId)) return;
+
+    const unsubItems = onSnapshot(
+      proposalItemsColRef(uid, proposalId),
+      async (iSnap) => {
+        try {
+          if (disposed || iSnap.docChanges().length === 0) return;
+          const latestProposalSnap = await getDoc(proposalDocRef(uid, proposalId));
+          if (!latestProposalSnap.exists()) return;
+          const latestProposal = mapRemoteProposalDoc(
+            proposalId,
+            latestProposalSnap.data() as Partial<Proposal>,
+            uid
+          );
+          const latestItems = iSnap.docs.map((it) => ({
+            ...(it.data() as ProposalItem),
+            id: it.id,
+            proposalId,
+            ownerUid: uid,
+          }));
+          const changed = await mergeRemoteProposalsLocal(uid, [
+            { proposal: latestProposal, items: latestItems },
+          ]);
+          if (changed) {
+            onRemoteMerged();
+          }
+        } catch (err) {
+          onSyncError?.(err instanceof Error ? err : new Error(String(err)));
+        }
+      },
+      (err) => onSyncError?.(err)
+    );
+
+    const unsubReceipts = onSnapshot(
+      proposalReceiptsColRef(uid, proposalId),
+      async (rSnap) => {
+        try {
+          if (disposed || rSnap.docChanges().length === 0) return;
+          // Use full rSnap.docs so any earlier raced/missed receipt self-heals idempotently
+          const receipts = rSnap.docs.map((d) =>
+            mapRemoteReceiptDoc(d.id, d.data() as Partial<Receipt>, uid, proposalId)
+          );
+          const changed = await mergeRemoteReceiptsLocal(uid, proposalId, receipts);
+          if (changed) {
+            onRemoteMerged();
+          }
+        } catch (err) {
+          onSyncError?.(err instanceof Error ? err : new Error(String(err)));
+        }
+      },
+      (err) => onSyncError?.(err)
+    );
+
+    proposalSubUnsubs.set(proposalId, { items: unsubItems, receipts: unsubReceipts });
+  };
 
   const unsubIngredients = onSnapshot(
     ingredientsColRef(uid),
     async (snapshot) => {
       try {
-        const changedDocs = snapshot
-          .docChanges()
-          .filter((c) => c.type !== 'removed')
-          .map((c) => c.doc);
-        if (changedDocs.length === 0) return;
-
-        const list = changedDocs.map((d) => ({
-          ...(d.data() as Ingredient),
-          id: d.id,
-          ownerUid: uid,
-          syncStatus: 'synced' as const,
-        }));
+        if (disposed || snapshot.docChanges().length === 0) return;
+        const list = snapshot.docs.map((d) =>
+          mapRemoteIngredientDoc(d.id, d.data() as Partial<Ingredient>, uid)
+        );
         const didChange = await mergeRemoteIngredientsLocal(uid, list);
         if (didChange) {
           onRemoteMerged();
@@ -472,11 +654,12 @@ export function subscribeToUserWorkspace(
     proposalsColRef(uid),
     async (snapshot) => {
       try {
+        if (disposed) return;
         const changes = snapshot.docChanges();
         if (changes.length === 0) return;
 
         const mergedBundle: Array<{ proposal: Proposal; items: ProposalItem[] }> = [];
-        let anyChanged = false;
+        const newProposalIds: string[] = [];
 
         for (const change of changes) {
           const proposalId = change.doc.id;
@@ -490,114 +673,35 @@ export function subscribeToUserWorkspace(
             continue;
           }
 
-          const pData = change.doc.data() as Proposal;
-          const isNewListener = !proposalSubUnsubs.has(proposalId);
+          const proposal = mapRemoteProposalDoc(
+            proposalId,
+            change.doc.data() as Partial<Proposal>,
+            uid
+          );
+          const itemsSnap = await getDocs(proposalItemsColRef(uid, proposalId));
+          const items = itemsSnap.docs.map((it) => ({
+            ...(it.data() as ProposalItem),
+            id: it.id,
+            proposalId,
+            ownerUid: uid,
+          }));
 
-          if (isNewListener) {
-            const itemsSnap = await getDocs(proposalItemsColRef(uid, proposalId));
-            const items = itemsSnap.docs.map((it) => ({
-              ...(it.data() as ProposalItem),
-              id: it.id,
-              proposalId,
-              ownerUid: uid,
-            }));
-
-            mergedBundle.push({
-              proposal: {
-                ...pData,
-                id: proposalId,
-                ownerUid: uid,
-                syncStatus: 'synced',
-              },
-              items,
-            });
-
-            const unsubItems = onSnapshot(
-              proposalItemsColRef(uid, proposalId),
-              async (iSnap) => {
-                try {
-                  if (iSnap.docChanges().length === 0) return;
-                  const latestProposalSnap = await getDoc(proposalDocRef(uid, proposalId));
-                  if (!latestProposalSnap.exists()) return;
-                  const latestProposal = {
-                    ...(latestProposalSnap.data() as Proposal),
-                    id: proposalId,
-                    ownerUid: uid,
-                    syncStatus: 'synced' as const,
-                  };
-                  const latestItems = iSnap.docs.map((it) => ({
-                    ...(it.data() as ProposalItem),
-                    id: it.id,
-                    proposalId,
-                    ownerUid: uid,
-                  }));
-                  const changed = await mergeRemoteProposalsLocal(uid, [
-                    { proposal: latestProposal, items: latestItems },
-                  ]);
-                  if (changed) {
-                    onRemoteMerged();
-                  }
-                } catch (err) {
-                  onSyncError?.(err instanceof Error ? err : new Error(String(err)));
-                }
-              },
-              (err) => onSyncError?.(err)
-            );
-
-            const unsubReceipts = onSnapshot(
-              proposalReceiptsColRef(uid, proposalId),
-              async (rSnap) => {
-                try {
-                  const rChanged = rSnap
-                    .docChanges()
-                    .filter((c) => c.type !== 'removed')
-                    .map((c) => ({
-                      ...(c.doc.data() as Receipt),
-                      id: c.doc.id,
-                      proposalId,
-                      ownerUid: uid,
-                      syncStatus: 'synced' as const,
-                    }));
-                  if (rChanged.length === 0) return;
-                  const changed = await mergeRemoteReceiptsLocal(uid, proposalId, rChanged);
-                  if (changed) {
-                    onRemoteMerged();
-                  }
-                } catch (err) {
-                  onSyncError?.(err instanceof Error ? err : new Error(String(err)));
-                }
-              },
-              (err) => onSyncError?.(err)
-            );
-
-            proposalSubUnsubs.set(proposalId, { items: unsubItems, receipts: unsubReceipts });
-          } else {
-            // Existing proposal modified remotely; update metadata without re-fetching all receipts
-            const itemsSnap = await getDocs(proposalItemsColRef(uid, proposalId));
-            const items = itemsSnap.docs.map((it) => ({
-              ...(it.data() as ProposalItem),
-              id: it.id,
-              proposalId,
-              ownerUid: uid,
-            }));
-            mergedBundle.push({
-              proposal: {
-                ...pData,
-                id: proposalId,
-                ownerUid: uid,
-                syncStatus: 'synced',
-              },
-              items,
-            });
+          mergedBundle.push({ proposal, items });
+          if (!proposalSubUnsubs.has(proposalId)) {
+            newProposalIds.push(proposalId);
           }
         }
 
+        // CRITICAL: persist proposals into SQLite BEFORE subscribing to receipts
+        let anyChanged = false;
         if (mergedBundle.length > 0) {
-          const changed = await mergeRemoteProposalsLocal(uid, mergedBundle);
-          if (changed) {
-            anyChanged = true;
-          }
+          anyChanged = await mergeRemoteProposalsLocal(uid, mergedBundle);
         }
+
+        for (const proposalId of newProposalIds) {
+          attachProposalSubListeners(proposalId);
+        }
+
         if (anyChanged) {
           onRemoteMerged();
         }
@@ -609,6 +713,7 @@ export function subscribeToUserWorkspace(
   );
 
   return () => {
+    disposed = true;
     unsubIngredients();
     unsubProposals();
     for (const subs of proposalSubUnsubs.values()) {

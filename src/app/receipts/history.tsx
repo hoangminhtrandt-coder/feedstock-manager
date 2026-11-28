@@ -30,9 +30,10 @@ import { formatKg } from '@/utils/number';
 export default function ReceiptHistoryScreen() {
   const { proposalId } = useLocalSearchParams<{ proposalId?: string }>();
   const router = useRouter();
-  const { user, notifyLocalDataChanged } = useAuthSession();
+  const { user, notifyLocalDataChanged, triggerManualSync } = useAuthSession();
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const [refreshing, setRefreshing] = useState(false);
 
   const today = getTodayDateKey();
   const [startDate, setStartDate] = useState(addDaysToDateKey(today, -30));
@@ -100,8 +101,18 @@ export default function ReceiptHistoryScreen() {
             paddingBottom: Math.max(32, insets.bottom + 20),
           },
         ]}
-        refreshing={false}
-        onRefresh={() => void reload()}
+        refreshing={refreshing}
+        onRefresh={() => {
+          void (async () => {
+            setRefreshing(true);
+            try {
+              await triggerManualSync();
+              await reload();
+            } finally {
+              setRefreshing(false);
+            }
+          })();
+        }}
         ListHeaderComponent={
           <View style={styles.filterSection}>
             <View style={styles.dateRow}>

@@ -10,6 +10,51 @@ import type {
 } from '@/types';
 import { toHoChiMinhDateKey } from '@/utils/date';
 import { formatKg, roundQuantity } from '@/utils/number';
+import { normalizeIngredientName } from '@/utils/text';
+
+/**
+ * Groups active receipts against proposal line items by ingredientId, with a safe
+ * normalized ingredient name fallback in case two devices deduplicated IDs differently.
+ */
+export function groupReceiptsForProposalItems(
+  items: Pick<ProposalItem, 'ingredientId' | 'ingredientNameSnapshot'>[],
+  receipts: Pick<Receipt, 'ingredientId' | 'ingredientNameSnapshot' | 'quantity' | 'isDeleted'>[]
+): Map<string, Receipt[]> {
+  const byItemIngId = new Map<string, Receipt[]>();
+  const itemIngIds = new Set<string>();
+  const itemIdByNormalizedName = new Map<string, string>();
+
+  for (const item of items) {
+    itemIngIds.add(item.ingredientId);
+    const normName = normalizeIngredientName(item.ingredientNameSnapshot);
+    if (!itemIdByNormalizedName.has(normName)) {
+      itemIdByNormalizedName.set(normName, item.ingredientId);
+    }
+  }
+
+  for (const r of receipts as Receipt[]) {
+    if (r.isDeleted || !Number.isFinite(r.quantity) || r.quantity <= 0) {
+      continue;
+    }
+    let targetIngId = r.ingredientId;
+    if (!itemIngIds.has(targetIngId)) {
+      const matchedByName = itemIdByNormalizedName.get(
+        normalizeIngredientName(r.ingredientNameSnapshot ?? '')
+      );
+      if (matchedByName) {
+        targetIngId = matchedByName;
+      }
+    }
+    const existing = byItemIngId.get(targetIngId);
+    if (existing) {
+      existing.push(r);
+    } else {
+      byItemIngId.set(targetIngId, [r]);
+    }
+  }
+
+  return byItemIngId;
+}
 
 /**
  * Sums total received quantity across all active (non-deleted) receipts.
@@ -149,17 +194,8 @@ export function buildTrackingMatrix(
   const activeReceipts = receipts.filter((r) => !r.isDeleted && r.quantity > 0);
   const dateColumns = getDynamicReceiptDates(activeReceipts);
 
-  const receiptsByIngredient = new Map<string, Receipt[]>();
-  for (const r of activeReceipts) {
-    const existing = receiptsByIngredient.get(r.ingredientId);
-    if (existing) {
-      existing.push(r);
-    } else {
-      receiptsByIngredient.set(r.ingredientId, [r]);
-    }
-  }
-
   const sortedItems = [...items].sort((a, b) => a.sortOrder - b.sortOrder);
+  const receiptsByIngredient = groupReceiptsForProposalItems(sortedItems, activeReceipts);
 
   const rows: TrackingMatrixRow[] = sortedItems.map((item) => {
     const itemReceipts = receiptsByIngredient.get(item.ingredientId) ?? [];

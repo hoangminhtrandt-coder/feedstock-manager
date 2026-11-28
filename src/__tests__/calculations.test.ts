@@ -207,6 +207,58 @@ describe('Domain Calculations & Business Logic', () => {
     });
   });
 
+  it('matches cross-device receipts via normalized ingredientNameSnapshot if ingredientId drifted', () => {
+    const proposal: Proposal = {
+      id: 'prop-drift',
+      ownerUid: 'uid-1',
+      code: 'DX-DRIFT',
+      title: 'Phiếu đối chiếu ID đa thiết bị',
+      startDate: '2026-11-28',
+      endDate: '2026-11-28',
+      notes: '',
+      createdByUid: 'uid-1',
+      createdByName: 'Tester',
+      status: 'in_progress',
+      isDeleted: false,
+      createdAt: '2026-11-28T01:00:00.000Z',
+      updatedAt: '2026-11-28T01:00:00.000Z',
+      syncStatus: 'synced',
+      version: 1,
+    };
+
+    const items: ProposalItem[] = [
+      {
+        id: 'it-1',
+        proposalId: 'prop-drift',
+        ownerUid: 'uid-1',
+        ingredientId: 'uid-1_default_bap',
+        ingredientNameSnapshot: 'Bắp',
+        unitSnapshot: 'Kg',
+        proposedQuantity: 1300,
+        notes: '',
+        sortOrder: 0,
+        createdAt: '',
+        updatedAt: '',
+      },
+    ];
+
+    const receipts: Receipt[] = [
+      makeReceipt({
+        id: 'r-other-device',
+        proposalId: 'prop-drift',
+        ingredientId: 'legacy-android-uuid-bap',
+        ingredientNameSnapshot: 'Bắp',
+        receiptDate: '2026-11-28',
+        quantity: 650,
+      }),
+    ];
+
+    const matrix = buildTrackingMatrix(proposal, items, receipts);
+    expect(matrix.rows[0].totalReceived).toBe(650);
+    expect(matrix.rows[0].statusNote).toBe('Thiếu 650 Kg');
+    expect(matrix.summary.totalReceived).toBe(650);
+  });
+
   it('handles Asia/Ho_Chi_Minh UTC+7 date transitions accurately across midnight (Test 18)', () => {
     // 2026-11-28T16:59:59.999Z === 2026-11-28 23:59:59.999 in Vietnam (UTC+7)
     expect(toHoChiMinhDateKey('2026-11-28T16:59:59.999Z')).toBe('2026-11-28');

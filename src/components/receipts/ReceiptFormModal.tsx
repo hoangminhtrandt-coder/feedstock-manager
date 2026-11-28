@@ -113,8 +113,11 @@ export function ReceiptFormModal({
           styles.sheet,
           {
             backgroundColor: tokens.surface,
+            borderColor: tokens.border,
             maxHeight: sheetMaxHeight,
             paddingBottom: Math.max(20, keyboardHeight > 0 ? 12 : insets.bottom + 12),
+            paddingLeft: Math.max(20, insets.left + 12),
+            paddingRight: Math.max(20, insets.right + 12),
           },
         ]}
       >
@@ -278,6 +281,8 @@ const styles = StyleSheet.create({
   sheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 0,
     padding: 20,
     width: '100%',
     maxWidth: 640,

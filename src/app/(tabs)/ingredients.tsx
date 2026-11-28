@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { FAB, Searchbar, Snackbar } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingState } from '@/components/common/LoadingState';
@@ -29,6 +30,7 @@ import type { Ingredient } from '@/types';
 export default function IngredientsScreen() {
   const { user, notifyLocalDataChanged } = useAuthSession();
   const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 200);
   const [onlyActive, setOnlyActive] = useState(false);
@@ -104,7 +106,13 @@ export default function IngredientsScreen() {
       <FlatList
         data={ingredients}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          {
+            paddingLeft: Math.max(16, insets.left + 8),
+            paddingRight: Math.max(16, insets.right + 8),
+          },
+        ]}
         refreshing={false}
         onRefresh={() => void reload()}
         ListHeaderComponent={
@@ -114,7 +122,11 @@ export default function IngredientsScreen() {
               placeholder="Tìm tên nguyên liệu..."
               value={search}
               onChangeText={setSearch}
-              style={[styles.searchbar, { backgroundColor: tokens.surface }]}
+              style={[
+                styles.searchbar,
+                { backgroundColor: tokens.surface, borderColor: tokens.border },
+              ]}
+              inputStyle={styles.searchbarInput}
             />
             <View style={styles.filterRow}>
               <Text style={[styles.countText, { color: tokens.textSecondary }]}>
@@ -178,7 +190,13 @@ export default function IngredientsScreen() {
           setFormError(null);
           setFormOpen(true);
         }}
-        style={[styles.fab, { backgroundColor: tokens.primary }]}
+        style={[
+          styles.fab,
+          {
+            backgroundColor: tokens.primary,
+            right: Math.max(16, insets.right + 12),
+          },
+        ]}
         color={tokens.onPrimary}
       />
 
@@ -232,8 +250,12 @@ const styles = StyleSheet.create({
   },
   searchbar: {
     borderRadius: 12,
+    borderWidth: 1,
     marginBottom: 10,
     elevation: 0,
+  },
+  searchbarInput: {
+    minHeight: 44,
   },
   filterRow: {
     flexDirection: 'row',

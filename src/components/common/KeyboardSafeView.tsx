@@ -19,7 +19,7 @@ import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 export function KeyboardSafeView({
   children,
   style,
-  iosOffset = 90,
+  iosOffset,
 }: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -29,6 +29,7 @@ export function KeyboardSafeView({
   const insets = useSafeAreaInsets();
   const baseHeightRef = useRef<number>(0);
   const [currentHeight, setCurrentHeight] = useState<number>(0);
+  const resolvedIosOffset = iosOffset ?? insets.top + 56;
 
   const handleLayout = (event: LayoutChangeEvent) => {
     const nextHeight = event.nativeEvent.layout.height;
@@ -43,7 +44,7 @@ export function KeyboardSafeView({
       <KeyboardAvoidingView
         style={[{ flex: 1 }, style]}
         behavior="padding"
-        keyboardVerticalOffset={iosOffset}
+        keyboardVerticalOffset={resolvedIosOffset}
       >
         {children}
       </KeyboardAvoidingView>

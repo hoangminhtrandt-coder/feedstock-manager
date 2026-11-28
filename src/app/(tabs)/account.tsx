@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Button, Divider, SegmentedButtons, Snackbar } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { useAuthSession } from '@/features/authentication/AuthContext';
 import type { ThemePreference } from '@/services/storage/preferences';
@@ -20,6 +21,7 @@ export default function AccountScreen() {
   const router = useRouter();
   const { user, syncStatus, triggerManualSync, signOut } = useAuthSession();
   const { tokens, preference, setPreference } = useAppTheme();
+  const insets = useSafeAreaInsets();
 
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [syncingNow, setSyncingNow] = useState(false);
@@ -51,7 +53,13 @@ export default function AccountScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: tokens.background }}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingLeft: Math.max(16, insets.left + 8),
+          paddingRight: Math.max(16, insets.right + 8),
+        },
+      ]}
     >
       {/* Profile Card */}
       <View

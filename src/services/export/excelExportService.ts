@@ -22,6 +22,13 @@ export async function buildProposalTrackingWorkbook(
 
   const sheet = workbook.addWorksheet('Theo dõi nhập hàng', {
     views: [{ state: 'frozen', xSplit: 2, ySplit: 6 }],
+    pageSetup: {
+      paperSize: 9,
+      orientation: matrix.dateColumns.length > 3 ? 'landscape' : 'portrait',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+    },
   });
 
   const totalCols = 2 + matrix.dateColumns.length + 1;

@@ -1,25 +1,41 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { Platform } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '@/theme/ThemeProvider';
 
 export default function TabsLayout() {
   const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(8, insets.bottom);
 
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: tokens.surface },
+        headerStyle: {
+          backgroundColor: tokens.surface,
+          borderBottomColor: tokens.border,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+        },
         headerTintColor: tokens.text,
+        headerTitleAlign: 'left',
+        headerTitleStyle: {
+          fontSize: 19,
+          fontWeight: '700',
+          color: tokens.text,
+        },
         headerShadowVisible: false,
         tabBarActiveTintColor: tokens.primary,
         tabBarInactiveTintColor: tokens.textSecondary,
+        tabBarLabelPosition: 'below-icon',
+        tabBarHideOnKeyboard: true,
         tabBarStyle: {
           backgroundColor: tokens.surface,
           borderTopColor: tokens.border,
-          height: Platform.OS === 'ios' ? 84 : 64,
-          paddingBottom: Platform.OS === 'ios' ? 24 : 8,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          height: 56 + bottomInset,
+          paddingBottom: bottomInset,
           paddingTop: 6,
         },
         tabBarLabelStyle: {

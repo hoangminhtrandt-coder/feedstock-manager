@@ -51,6 +51,7 @@ export function ProposalCard({
             <IconButton
               icon="dots-vertical"
               size={20}
+              iconColor={tokens.textSecondary}
               onPress={() => setMenuVisible(true)}
             />
           }

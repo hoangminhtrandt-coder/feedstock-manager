@@ -11,6 +11,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Button } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingState } from '@/components/common/LoadingState';
 import { SyncStatusBanner } from '@/components/common/SyncStatusBanner';
@@ -30,6 +31,7 @@ export default function HomeDashboardScreen() {
   const router = useRouter();
   const { user, triggerManualSync, notifyLocalDataChanged } = useAuthSession();
   const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height;
   const kpiCardWidth = isLandscape ? '23.8%' : '48.5%';
@@ -65,7 +67,13 @@ export default function HomeDashboardScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: tokens.background }}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingLeft: Math.max(16, insets.left + 8),
+          paddingRight: Math.max(16, insets.right + 8),
+        },
+      ]}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={() => void handleRefresh()} />
       }

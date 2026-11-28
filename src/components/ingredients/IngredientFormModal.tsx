@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import React, { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Button, Dialog, HelperText, Portal, TextInput } from 'react-native-paper';
 import { DEFAULT_UNIT } from '@/constants';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
@@ -30,6 +30,7 @@ export function IngredientFormModal({
 }) {
   const { tokens } = useAppTheme();
   const keyboardHeight = useKeyboardHeight();
+  const { height: windowHeight } = useWindowDimensions();
 
   const {
     control,
@@ -60,7 +61,12 @@ export function IngredientFormModal({
         onDismiss={onDismiss}
         style={
           keyboardHeight > 0
-            ? { marginBottom: Platform.OS === 'ios' ? keyboardHeight * 0.55 : keyboardHeight * 0.45 }
+            ? {
+                marginBottom: Math.min(
+                  keyboardHeight * (Platform.OS === 'ios' ? 0.55 : 0.45),
+                  Math.max(0, windowHeight * 0.35)
+                ),
+              }
             : undefined
         }
       >

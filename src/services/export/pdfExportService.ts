@@ -51,24 +51,44 @@ export function buildProposalPdfHtml(matrix: TrackingMatrix): string {
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light only" />
   <title>${escapeHtml(matrix.proposal.title)}</title>
   <style>
     @page {
       size: A4 ${orientation};
       margin: 12mm;
     }
-    * { box-sizing: border-box; }
+    :root, html, body {
+      color-scheme: light only;
+      background-color: #FFFFFF !important;
+      color: #0F172A !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    @media print {
+      :root, html, body, div, table, thead, tbody, tr, th, td, span {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       color: #0F172A;
+      background-color: #FFFFFF;
       margin: 0;
       padding: 0;
       font-size: 11px;
       line-height: 1.4;
     }
     .header {
-      background: #14532D;
-      color: #FFFFFF;
+      background-color: #14532D !important;
+      color: #FFFFFF !important;
       padding: 14px 16px;
       border-radius: 6px;
       margin-bottom: 12px;
@@ -77,86 +97,88 @@ export function buildProposalPdfHtml(matrix: TrackingMatrix): string {
       margin: 0;
       font-size: 16px;
       letter-spacing: 0.3px;
+      color: #FFFFFF !important;
     }
     .header .sub {
       margin-top: 4px;
       font-size: 11px;
-      opacity: 0.9;
+      color: #DCFCE7 !important;
     }
-    .meta-grid {
-      display: table;
+    .meta-box {
       width: 100%;
       margin-bottom: 12px;
-      background: #F8FAFC;
-      border: 1px solid #E2E8F0;
+      background-color: #F8FAFC !important;
+      border: 1px solid #CBD5E1;
       border-radius: 6px;
       padding: 8px 12px;
     }
-    .meta-row {
-      display: table-row;
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
     }
-    .meta-cell {
-      display: table-cell;
-      padding: 3px 8px;
+    .meta-table td {
+      border: none;
+      padding: 3px 6px;
       width: 50%;
+      vertical-align: top;
     }
     .meta-label {
-      color: #64748B;
+      color: #475569;
       font-weight: 600;
     }
-    table {
+    .data-table {
       width: 100%;
       border-collapse: collapse;
       margin-bottom: 14px;
     }
-    th, td {
+    .data-table th, .data-table td {
       border: 1px solid #CBD5E1;
       padding: 7px 8px;
     }
-    th {
-      background: #166534;
-      color: #FFFFFF;
+    .data-table th {
+      background-color: #166534 !important;
+      color: #FFFFFF !important;
       font-weight: 700;
       text-align: left;
       white-space: nowrap;
     }
-    th.num, td.num {
+    .data-table th.num, .data-table td.num {
       text-align: right;
       white-space: nowrap;
     }
-    td.dash {
+    .data-table td.dash {
       text-align: center;
       color: #94A3B8;
     }
-    td.name {
+    .data-table td.name {
       font-weight: 600;
       white-space: nowrap;
     }
-    td.bold {
+    .data-table td.bold {
       font-weight: 600;
     }
-    tr.alt td {
-      background: #F8FAFC;
+    .data-table tr.alt td {
+      background-color: #F8FAFC !important;
     }
-    td.status {
+    .data-table td.status {
       font-weight: 700;
       white-space: nowrap;
     }
     .status-ok {
-      background: #DCFCE7 !important;
-      color: #15803D;
+      background-color: #DCFCE7 !important;
+      color: #15803D !important;
     }
     .status-short {
-      background: #FEE2E2 !important;
-      color: #DC2626;
+      background-color: #FEE2E2 !important;
+      color: #DC2626 !important;
     }
     .status-surplus {
-      background: #CCFBF1 !important;
-      color: #0F766E;
+      background-color: #CCFBF1 !important;
+      color: #0F766E !important;
     }
     .summary-box {
-      border: 1px solid #BBF7D0;
-      background: #ECFDF5;
+      border: 1px solid #86EFAC;
+      background-color: #ECFDF5 !important;
       border-radius: 6px;
       padding: 10px 14px;
       margin-bottom: 8px;
@@ -167,14 +189,15 @@ export function buildProposalPdfHtml(matrix: TrackingMatrix): string {
       margin-bottom: 6px;
       font-size: 12px;
     }
-    .summary-grid {
-      display: table;
+    .summary-table {
       width: 100%;
+      border-collapse: collapse;
     }
-    .summary-cell {
-      display: table-cell;
+    .summary-table td {
+      border: none;
       width: 25%;
-      padding-right: 10px;
+      padding: 0 10px 0 0;
+      vertical-align: top;
     }
     .summary-val {
       font-size: 13px;
@@ -196,33 +219,37 @@ export function buildProposalPdfHtml(matrix: TrackingMatrix): string {
   )})</div>
   </div>
 
-  <div class="meta-grid">
-    <div class="meta-row">
-      <div class="meta-cell"><span class="meta-label">Kỳ đề xuất:</span> ${escapeHtml(
-        formatDateVN(matrix.proposal.startDate)
-      )} - ${escapeHtml(formatDateVN(matrix.proposal.endDate))}</div>
-      <div class="meta-cell"><span class="meta-label">Trạng thái:</span> ${escapeHtml(
-        PROPOSAL_STATUS_LABELS[matrix.summary.overallStatus]
-      )}</div>
-    </div>
-    <div class="meta-row">
-      <div class="meta-cell"><span class="meta-label">Người lập:</span> ${escapeHtml(
-        matrix.proposal.createdByName
-      )}</div>
-      <div class="meta-cell"><span class="meta-label">Ngày xuất báo cáo:</span> ${escapeHtml(
-        exportedAt
-      )}</div>
-    </div>
-    ${
-      matrix.proposal.notes
-        ? `<div class="meta-row"><div class="meta-cell" colspan="2"><span class="meta-label">Ghi chú phiếu:</span> ${escapeHtml(
-            matrix.proposal.notes
-          )}</div></div>`
-        : ''
-    }
+  <div class="meta-box">
+    <table class="meta-table">
+      <tbody>
+        <tr>
+          <td><span class="meta-label">Kỳ đề xuất:</span> ${escapeHtml(
+            formatDateVN(matrix.proposal.startDate)
+          )} - ${escapeHtml(formatDateVN(matrix.proposal.endDate))}</td>
+          <td><span class="meta-label">Trạng thái:</span> ${escapeHtml(
+            PROPOSAL_STATUS_LABELS[matrix.summary.overallStatus]
+          )}</td>
+        </tr>
+        <tr>
+          <td><span class="meta-label">Người lập:</span> ${escapeHtml(
+            matrix.proposal.createdByName
+          )}</td>
+          <td><span class="meta-label">Ngày xuất báo cáo:</span> ${escapeHtml(
+            exportedAt
+          )}</td>
+        </tr>
+        ${
+          matrix.proposal.notes
+            ? `<tr><td colspan="2"><span class="meta-label">Ghi chú phiếu:</span> ${escapeHtml(
+                matrix.proposal.notes
+              )}</td></tr>`
+            : ''
+        }
+      </tbody>
+    </table>
   </div>
 
-  <table>
+  <table class="data-table">
     <thead>
       <tr>
         <th>Nguyên liệu</th>
@@ -238,30 +265,34 @@ export function buildProposalPdfHtml(matrix: TrackingMatrix): string {
 
   <div class="summary-box">
     <div class="summary-title">Tổng hợp tham khảo</div>
-    <div class="summary-grid">
-      <div class="summary-cell">
-        <div>Tổng ĐX</div>
-        <div class="summary-val">${escapeHtml(formatKg(matrix.summary.totalProposed))} Kg</div>
-      </div>
-      <div class="summary-cell">
-        <div>Tổng đã nhập</div>
-        <div class="summary-val" style="color:#0284C7">${escapeHtml(
-          formatKg(matrix.summary.totalReceived)
-        )} Kg</div>
-      </div>
-      <div class="summary-cell">
-        <div>Tổng còn thiếu</div>
-        <div class="summary-val" style="color:#DC2626">${escapeHtml(
-          formatKg(matrix.summary.totalShortage)
-        )} Kg</div>
-      </div>
-      <div class="summary-cell">
-        <div>Tổng nhập dư</div>
-        <div class="summary-val" style="color:#0D9488">${escapeHtml(
-          formatKg(matrix.summary.totalSurplus)
-        )} Kg</div>
-      </div>
-    </div>
+    <table class="summary-table">
+      <tbody>
+        <tr>
+          <td>
+            <div>Tổng ĐX</div>
+            <div class="summary-val">${escapeHtml(formatKg(matrix.summary.totalProposed))} Kg</div>
+          </td>
+          <td>
+            <div>Tổng đã nhập</div>
+            <div class="summary-val" style="color:#0284C7">${escapeHtml(
+              formatKg(matrix.summary.totalReceived)
+            )} Kg</div>
+          </td>
+          <td>
+            <div>Tổng còn thiếu</div>
+            <div class="summary-val" style="color:#DC2626">${escapeHtml(
+              formatKg(matrix.summary.totalShortage)
+            )} Kg</div>
+          </td>
+          <td>
+            <div>Tổng nhập dư</div>
+            <div class="summary-val" style="color:#0D9488">${escapeHtml(
+              formatKg(matrix.summary.totalSurplus)
+            )} Kg</div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
   </div>
   <div class="note">
     Lưu ý: Các chỉ số tổng hợp mang tính tham khảo vì có thể cộng các loại nguyên liệu khác nhau. Bố cục tự động ưu tiên ${
@@ -274,14 +305,18 @@ export function buildProposalPdfHtml(matrix: TrackingMatrix): string {
 
 export async function exportProposalToPdf(matrix: TrackingMatrix): Promise<string> {
   const html = buildProposalPdfHtml(matrix);
+  const isLandscape = matrix.dateColumns.length > 3;
 
   if (Platform.OS === 'web') {
     await Print.printAsync({ html });
     return 'printed';
   }
 
+  // Pass explicit A4 dimensions in 72-DPI points so iOS uses A4 (not US Letter)
   const { uri } = await Print.printToFileAsync({
     html,
+    width: isLandscape ? 842 : 595,
+    height: isLandscape ? 595 : 842,
   });
 
   const filename = buildProposalReportFilename(

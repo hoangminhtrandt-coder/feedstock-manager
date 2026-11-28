@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingState } from '@/components/common/LoadingState';
 import { SyncBadge } from '@/components/common/StatusBadge';
@@ -20,6 +21,7 @@ const ENTITY_LABELS: Record<SyncQueueItem['entityType'], string> = {
 export default function SyncQueueScreen() {
   const { user, syncStatus, triggerManualSync, dataRevision } = useAuthSession();
   const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
 
   const [items, setItems] = useState<SyncQueueItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,7 +54,14 @@ export default function SyncQueueScreen() {
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          {
+            paddingLeft: Math.max(16, insets.left + 8),
+            paddingRight: Math.max(16, insets.right + 8),
+            paddingBottom: Math.max(32, insets.bottom + 20),
+          },
+        ]}
         ListHeaderComponent={
           <View
             style={[

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { BarChart, LineChart } from 'react-native-gifted-charts';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/common/EmptyState';
 import type { StatisticsDataset } from '@/features/statistics/statisticsService';
 import { CHART_COLORS } from '@/theme';
@@ -15,8 +16,9 @@ export function ChartSection({
   selectedIngredientName: string | null;
 }) {
   const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const chartWidth = Math.max(240, width - 84);
+  const chartWidth = Math.max(240, width - 84 - insets.left - insets.right);
 
   const dailyData = dataset.dailyReceipts.map((d) => ({
     value: d.totalKg,

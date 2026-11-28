@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import {
   Modal,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -115,30 +116,37 @@ export function DatePickerField({
       {open && Platform.OS === 'ios' ? (
         <Modal transparent animationType="fade" visible={open} onRequestClose={() => setOpen(false)}>
           <View style={styles.modalBackdrop}>
-            <View style={[styles.modalCard, { backgroundColor: tokens.surface }]}>
-              <Text style={[styles.modalTitle, { color: tokens.text }]}>{label}</Text>
-              <DateTimePicker
-                value={safeDate}
-                mode="date"
-                display="inline"
-                locale="vi-VN"
-                timeZoneOffsetInMinutes={420}
-                themeVariant={isDark ? 'dark' : 'light'}
-                minimumDate={
-                  minimumDate && isValidDateKey(minimumDate)
-                    ? dateKeyToVietnamMidnightDate(minimumDate)
-                    : undefined
-                }
-                maximumDate={
-                  maximumDate && isValidDateKey(maximumDate)
-                    ? dateKeyToVietnamMidnightDate(maximumDate)
-                    : undefined
-                }
-                onChange={handleNativeChange}
-              />
-              <View style={styles.modalActions}>
-                <Button onPress={() => setOpen(false)}>Xong</Button>
-              </View>
+            <View
+              style={[
+                styles.modalCard,
+                { backgroundColor: tokens.surface, borderColor: tokens.border },
+              ]}
+            >
+              <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+                <Text style={[styles.modalTitle, { color: tokens.text }]}>{label}</Text>
+                <DateTimePicker
+                  value={safeDate}
+                  mode="date"
+                  display="inline"
+                  locale="vi-VN"
+                  timeZoneOffsetInMinutes={420}
+                  themeVariant={isDark ? 'dark' : 'light'}
+                  minimumDate={
+                    minimumDate && isValidDateKey(minimumDate)
+                      ? dateKeyToVietnamMidnightDate(minimumDate)
+                      : undefined
+                  }
+                  maximumDate={
+                    maximumDate && isValidDateKey(maximumDate)
+                      ? dateKeyToVietnamMidnightDate(maximumDate)
+                      : undefined
+                  }
+                  onChange={handleNativeChange}
+                />
+                <View style={styles.modalActions}>
+                  <Button onPress={() => setOpen(false)}>Xong</Button>
+                </View>
+              </ScrollView>
             </View>
           </View>
         </Modal>
@@ -147,7 +155,12 @@ export function DatePickerField({
       {open && Platform.OS === 'web' ? (
         <Modal transparent animationType="fade" visible={open} onRequestClose={() => setOpen(false)}>
           <View style={styles.modalBackdrop}>
-            <View style={[styles.modalCard, { backgroundColor: tokens.surface }]}>
+            <View
+              style={[
+                styles.modalCard,
+                { backgroundColor: tokens.surface, borderColor: tokens.border },
+              ]}
+            >
               <Text style={[styles.modalTitle, { color: tokens.text }]}>{label}</Text>
               <TextInput
                 mode="outlined"
@@ -213,7 +226,12 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     borderRadius: 16,
+    borderWidth: 1,
     padding: 16,
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '88%',
+    alignSelf: 'center',
   },
   modalTitle: {
     fontSize: 16,

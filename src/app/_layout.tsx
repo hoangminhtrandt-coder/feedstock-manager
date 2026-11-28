@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppStackHeader } from '@/components/common/AppStackHeader';
 import { LoadingState } from '@/components/common/LoadingState';
 import { AuthProvider, useAuthSession } from '@/features/authentication/AuthContext';
 import { AppThemeProvider, useAppTheme } from '@/theme/ThemeProvider';
@@ -46,6 +47,7 @@ function RootNavigator() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
+          header: (props) => <AppStackHeader {...props} />,
           headerStyle: { backgroundColor: tokens.surface },
           headerTintColor: tokens.text,
           headerShadowVisible: false,

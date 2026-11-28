@@ -29,7 +29,7 @@ export function DynamicReceiptTable({
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isLandscape = windowWidth > windowHeight;
 
-  // Fallback width matches ScrollView padding (16 * 2) + 2px card border
+  // Fallback width matches screen horizontal padding (16 * 2) + 2px card border
   const [cardInnerWidth, setCardInnerWidth] = useState<number>(Math.max(280, windowWidth - 34));
 
   const handleCardLayout = (event: LayoutChangeEvent) => {
@@ -46,12 +46,12 @@ export function DynamicReceiptTable({
 
   const fontSizes = useMemo(() => {
     if (layout.fontScale === 'comfortable') {
-      return { header: 13, body: 13.5, pill: 12.5 };
+      return { header: 13, body: 13.5, pill: 12.5, cellPad: 8 };
     }
     if (layout.fontScale === 'normal') {
-      return { header: 12.5, body: 13, pill: 12 };
+      return { header: 12.5, body: 13, pill: 12, cellPad: 7 };
     }
-    return { header: 12, body: 12.5, pill: 11.5 };
+    return { header: 11.5, body: 12, pill: 11, cellPad: 5 };
   }, [layout.fontScale]);
 
   const getStatusColors = (row: TrackingMatrixRow) => {
@@ -82,6 +82,146 @@ export function DynamicReceiptTable({
       : layout.needsHorizontalScroll
         ? `Cột Nguyên liệu & ĐX cố định • Vuốt ngang xem ${matrix.dateColumns.length} ngày nhập`
         : `Hiển thị toàn bộ ${matrix.dateColumns.length} ngày nhập • Chạm vào dòng để nhập nhanh`;
+
+  const rightPaneContent = (
+    <View style={{ width: layout.scrollableTotalWidth }}>
+      <View
+        style={[
+          styles.scrollHeaderRow,
+          { backgroundColor: tokens.tableHeaderBg, borderBottomColor: tokens.border },
+        ]}
+      >
+        {matrix.dateColumns.map((dateKey) => (
+          <View
+            key={dateKey}
+            style={[
+              styles.cell,
+              styles.numCell,
+              {
+                width: layout.dateWidth,
+                paddingHorizontal: fontSizes.cellPad,
+                borderRightColor: 'rgba(255,255,255,0.18)',
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.headerText,
+                { color: tokens.tableHeaderText, fontSize: fontSizes.header },
+              ]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {formatDateShort(dateKey)}
+            </Text>
+          </View>
+        ))}
+
+        <View
+          style={[
+            styles.cell,
+            {
+              width: layout.noteWidth,
+              paddingHorizontal: fontSizes.cellPad,
+              borderRightWidth: 0,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.headerText,
+              { color: tokens.tableHeaderText, fontSize: fontSizes.header },
+            ]}
+            numberOfLines={1}
+          >
+            Ghi chú
+          </Text>
+        </View>
+      </View>
+
+      {matrix.rows.map((row, idx) => {
+        const rowBg = idx % 2 === 1 ? tokens.tableRowAltBg : tokens.surface;
+        const statusColors = getStatusColors(row);
+
+        return (
+          <View
+            key={row.itemId}
+            style={[
+              styles.scrollDataRow,
+              { backgroundColor: rowBg, borderBottomColor: tokens.border },
+            ]}
+          >
+            {matrix.dateColumns.map((dateKey) => {
+              const val = row.dailyTotals[dateKey];
+              const hasValue = typeof val === 'number' && val > 0;
+              return (
+                <View
+                  key={`${row.itemId}-${dateKey}`}
+                  style={[
+                    styles.cell,
+                    hasValue ? styles.numCell : styles.dashCell,
+                    {
+                      width: layout.dateWidth,
+                      paddingHorizontal: fontSizes.cellPad,
+                      borderRightColor: tokens.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      hasValue ? styles.dateValue : styles.dashValue,
+                      {
+                        color: hasValue ? tokens.text : tokens.textSecondary,
+                        fontSize: fontSizes.body,
+                      },
+                    ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                  >
+                    {hasValue ? formatTableQuantity(val) : '-'}
+                  </Text>
+                </View>
+              );
+            })}
+
+            <View
+              style={[
+                styles.noteCellWrap,
+                {
+                  width: layout.noteWidth,
+                  paddingHorizontal: fontSizes.cellPad,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.statusTag,
+                  {
+                    backgroundColor: statusColors.bg,
+                    borderColor: statusColors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.statusNoteText,
+                    { color: statusColors.fg, fontSize: fontSizes.pill },
+                  ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
+                  {row.statusNote}
+                </Text>
+              </View>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
 
   return (
     <View style={styles.container}>
@@ -120,6 +260,7 @@ export function DynamicReceiptTable({
                   styles.cell,
                   {
                     width: layout.ingredientWidth,
+                    paddingHorizontal: fontSizes.cellPad,
                     borderRightColor: 'rgba(255,255,255,0.18)',
                   },
                 ]}
@@ -127,6 +268,8 @@ export function DynamicReceiptTable({
                 <Text
                   style={[styles.headerText, { color: tokens.tableHeaderText, fontSize: fontSizes.header }]}
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
                 >
                   Nguyên liệu
                 </Text>
@@ -135,12 +278,18 @@ export function DynamicReceiptTable({
                 style={[
                   styles.cell,
                   styles.numCell,
-                  { width: layout.proposedWidth, borderRightWidth: 0 },
+                  {
+                    width: layout.proposedWidth,
+                    paddingHorizontal: fontSizes.cellPad,
+                    borderRightWidth: 0,
+                  },
                 ]}
               >
                 <Text
                   style={[styles.headerText, { color: tokens.tableHeaderText, fontSize: fontSizes.header }]}
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
                 >
                   ĐX
                 </Text>
@@ -162,7 +311,11 @@ export function DynamicReceiptTable({
                   <View
                     style={[
                       styles.cell,
-                      { width: layout.ingredientWidth, borderRightColor: tokens.border },
+                      {
+                        width: layout.ingredientWidth,
+                        paddingHorizontal: fontSizes.cellPad,
+                        borderRightColor: tokens.border,
+                      },
                     ]}
                   >
                     <Text
@@ -179,7 +332,11 @@ export function DynamicReceiptTable({
                     style={[
                       styles.cell,
                       styles.numCell,
-                      { width: layout.proposedWidth, borderRightWidth: 0 },
+                      {
+                        width: layout.proposedWidth,
+                        paddingHorizontal: fontSizes.cellPad,
+                        borderRightWidth: 0,
+                      },
                     ]}
                   >
                     <Text
@@ -188,6 +345,8 @@ export function DynamicReceiptTable({
                         { color: tokens.text, fontSize: fontSizes.body },
                       ]}
                       numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
                     >
                       {formatTableQuantity(row.proposedQuantity)}
                     </Text>
@@ -197,135 +356,19 @@ export function DynamicReceiptTable({
             })}
           </View>
 
-          {/* Horizontally Scrollable Right Columns: Dynamic Dates + Ghi chú */}
-          <ScrollView
-            horizontal
-            scrollEnabled={layout.needsHorizontalScroll}
-            showsHorizontalScrollIndicator={layout.needsHorizontalScroll}
-            bounces={false}
-            style={styles.scrollPane}
-            contentContainerStyle={{ minWidth: '100%' }}
-          >
-            <View style={{ width: layout.scrollableTotalWidth, minWidth: '100%' }}>
-              <View
-                style={[
-                  styles.scrollHeaderRow,
-                  { backgroundColor: tokens.tableHeaderBg, borderBottomColor: tokens.border },
-                ]}
-              >
-                {matrix.dateColumns.map((dateKey) => (
-                  <View
-                    key={dateKey}
-                    style={[
-                      styles.cell,
-                      styles.numCell,
-                      {
-                        width: layout.dateWidth,
-                        borderRightColor: 'rgba(255,255,255,0.18)',
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.headerText,
-                        { color: tokens.tableHeaderText, fontSize: fontSizes.header },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {formatDateShort(dateKey)}
-                    </Text>
-                  </View>
-                ))}
-
-                <View
-                  style={[
-                    styles.cell,
-                    { flex: 1, minWidth: layout.noteWidth, borderRightWidth: 0 },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.headerText,
-                      { color: tokens.tableHeaderText, fontSize: fontSizes.header },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    Ghi chú
-                  </Text>
-                </View>
-              </View>
-
-              {matrix.rows.map((row, idx) => {
-                const rowBg = idx % 2 === 1 ? tokens.tableRowAltBg : tokens.surface;
-                const statusColors = getStatusColors(row);
-
-                return (
-                  <View
-                    key={row.itemId}
-                    style={[
-                      styles.scrollDataRow,
-                      { backgroundColor: rowBg, borderBottomColor: tokens.border },
-                    ]}
-                  >
-                    {matrix.dateColumns.map((dateKey) => {
-                      const val = row.dailyTotals[dateKey];
-                      const hasValue = typeof val === 'number' && val > 0;
-                      return (
-                        <View
-                          key={`${row.itemId}-${dateKey}`}
-                          style={[
-                            styles.cell,
-                            hasValue ? styles.numCell : styles.dashCell,
-                            { width: layout.dateWidth, borderRightColor: tokens.border },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              hasValue ? styles.dateValue : styles.dashValue,
-                              {
-                                color: hasValue ? tokens.text : tokens.textSecondary,
-                                fontSize: fontSizes.body,
-                              },
-                            ]}
-                            numberOfLines={1}
-                          >
-                            {hasValue ? formatTableQuantity(val) : '-'}
-                          </Text>
-                        </View>
-                      );
-                    })}
-
-                    <View
-                      style={[
-                        styles.noteCellWrap,
-                        { flex: 1, minWidth: layout.noteWidth },
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.statusTag,
-                          {
-                            backgroundColor: statusColors.bg,
-                            borderColor: statusColors.border,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.statusNoteText,
-                            { color: statusColors.fg, fontSize: fontSizes.pill },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {row.statusNote}
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          </ScrollView>
+          {/* Right Columns: Fixed fit when all fit on-screen, horizontal scroll when overflow */}
+          {layout.needsHorizontalScroll ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator
+              bounces={false}
+              style={styles.scrollPane}
+            >
+              {rightPaneContent}
+            </ScrollView>
+          ) : (
+            <View style={styles.scrollPane}>{rightPaneContent}</View>
+          )}
         </View>
       </View>
 
@@ -434,7 +477,6 @@ const styles = StyleSheet.create({
   cell: {
     height: '100%',
     justifyContent: 'center',
-    paddingHorizontal: 8,
     borderRightWidth: 1,
   },
   numCell: {
@@ -446,13 +488,13 @@ const styles = StyleSheet.create({
   noteCellWrap: {
     height: '100%',
     justifyContent: 'center',
-    paddingHorizontal: 8,
   },
   statusTag: {
+    width: '100%',
     borderRadius: 7,
     borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },

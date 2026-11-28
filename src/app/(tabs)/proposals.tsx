@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { FAB, Searchbar, Snackbar } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -29,6 +30,7 @@ export default function ProposalsScreen() {
   const router = useRouter();
   const { user, notifyLocalDataChanged } = useAuthSession();
   const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const { proposals, loading, reload } = useProposals();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -103,7 +105,13 @@ export default function ProposalsScreen() {
       <FlatList
         data={filteredProposals}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          {
+            paddingLeft: Math.max(16, insets.left + 8),
+            paddingRight: Math.max(16, insets.right + 8),
+          },
+        ]}
         onRefresh={() => void reload()}
         refreshing={false}
         ListHeaderComponent={
@@ -114,7 +122,11 @@ export default function ProposalsScreen() {
               placeholder="Tìm mã phiếu, tên phiếu..."
               value={searchQuery}
               onChangeText={setSearchQuery}
-              style={[styles.searchbar, { backgroundColor: tokens.surface }]}
+              style={[
+                styles.searchbar,
+                { backgroundColor: tokens.surface, borderColor: tokens.border },
+              ]}
+              inputStyle={styles.searchbarInput}
             />
 
             {/* Status Chips */}
@@ -354,7 +366,13 @@ export default function ProposalsScreen() {
         icon="plus"
         label="Tạo phiếu"
         onPress={() => router.push('/proposals/create')}
-        style={[styles.fab, { backgroundColor: tokens.primary }]}
+        style={[
+          styles.fab,
+          {
+            backgroundColor: tokens.primary,
+            right: Math.max(16, insets.right + 12),
+          },
+        ]}
         color={tokens.onPrimary}
       />
 
@@ -391,8 +409,12 @@ const styles = StyleSheet.create({
   },
   searchbar: {
     borderRadius: 12,
+    borderWidth: 1,
     marginBottom: 10,
     elevation: 0,
+  },
+  searchbarInput: {
+    minHeight: 44,
   },
   chipRow: {
     gap: 8,

@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import { LoadingState } from '@/components/common/LoadingState';
 import { ChartSection } from '@/components/dashboard/ChartSection';
@@ -29,6 +30,7 @@ const PERIOD_OPTIONS: PeriodFilterPreset[] = [
 
 export default function StatisticsScreen() {
   const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const { proposals, loading: loadingP } = useProposals();
   const { ingredients, loading: loadingI } = useIngredients();
   const { receipts, loading: loadingR } = useReceipts();
@@ -64,7 +66,13 @@ export default function StatisticsScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: tokens.background }}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingLeft: Math.max(16, insets.left + 8),
+          paddingRight: Math.max(16, insets.right + 8),
+        },
+      ]}
     >
       {/* Period Filters */}
       <Text style={[styles.filterHeading, { color: tokens.text }]}>

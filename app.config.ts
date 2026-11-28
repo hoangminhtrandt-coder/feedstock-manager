@@ -71,6 +71,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       infoPlist: {
         ...config.ios?.infoPlist,
         ITSAppUsesNonExemptEncryption: false,
+        UIDesignRequiresCompatibility: true,
         ...(extraUrlTypes.length > 0 ? { CFBundleURLTypes: extraUrlTypes } : {}),
       },
     },

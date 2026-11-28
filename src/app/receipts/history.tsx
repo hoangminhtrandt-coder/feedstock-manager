@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { IconButton, Snackbar } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -31,6 +32,7 @@ export default function ReceiptHistoryScreen() {
   const router = useRouter();
   const { user, notifyLocalDataChanged } = useAuthSession();
   const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
 
   const today = getTodayDateKey();
   const [startDate, setStartDate] = useState(addDaysToDateKey(today, -30));
@@ -90,7 +92,14 @@ export default function ReceiptHistoryScreen() {
       <FlatList
         data={receipts}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          {
+            paddingLeft: Math.max(16, insets.left + 8),
+            paddingRight: Math.max(16, insets.right + 8),
+            paddingBottom: Math.max(32, insets.bottom + 20),
+          },
+        ]}
         refreshing={false}
         onRefresh={() => void reload()}
         ListHeaderComponent={
@@ -219,6 +228,7 @@ export default function ReceiptHistoryScreen() {
                   <IconButton
                     icon="pencil-outline"
                     size={19}
+                    iconColor={tokens.textSecondary}
                     onPress={() => {
                       setEditingReceipt(item);
                       setFormError(null);
@@ -291,7 +301,12 @@ export default function ReceiptHistoryScreen() {
         }}
       />
 
-      <Snackbar visible={Boolean(snackMsg)} onDismiss={() => setSnackMsg(null)} duration={2500}>
+      <Snackbar
+        visible={Boolean(snackMsg)}
+        onDismiss={() => setSnackMsg(null)}
+        duration={2500}
+        wrapperStyle={{ bottom: insets.bottom }}
+      >
         {snackMsg}
       </Snackbar>
     </View>

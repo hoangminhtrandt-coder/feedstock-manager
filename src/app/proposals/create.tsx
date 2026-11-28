@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { Button, HelperText, IconButton, Snackbar, TextInput } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import { KeyboardSafeView } from '@/components/common/KeyboardSafeView';
 import { LoadingState } from '@/components/common/LoadingState';
@@ -38,6 +39,7 @@ export default function CreateOrEditProposalScreen() {
   const router = useRouter();
   const { user, notifyLocalDataChanged } = useAuthSession();
   const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const { ingredients: activeIngredients, loading: loadingIngredients } = useIngredients({
     activeOnly: true,
   });
@@ -148,7 +150,14 @@ export default function CreateOrEditProposalScreen() {
       />
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingLeft: Math.max(16, insets.left + 8),
+            paddingRight: Math.max(16, insets.right + 8),
+            paddingBottom: Math.max(48, insets.bottom + 24),
+          },
+        ]}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
@@ -333,12 +342,14 @@ export default function CreateOrEditProposalScreen() {
                     <IconButton
                       icon="arrow-up"
                       size={18}
+                      iconColor={tokens.textSecondary}
                       disabled={index === 0}
                       onPress={() => swap(index, index - 1)}
                     />
                     <IconButton
                       icon="arrow-down"
                       size={18}
+                      iconColor={tokens.textSecondary}
                       disabled={index === fields.length - 1}
                       onPress={() => swap(index, index + 1)}
                     />
@@ -414,7 +425,19 @@ export default function CreateOrEditProposalScreen() {
         onRequestClose={() => setPickerVisible(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: tokens.surface }]}>
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: tokens.surface,
+                borderColor: tokens.border,
+                paddingBottom: Math.max(20, insets.bottom + 12),
+                paddingLeft: Math.max(20, insets.left + 12),
+                paddingRight: Math.max(20, insets.right + 12),
+                maxHeight: '85%',
+              },
+            ]}
+          >
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: tokens.text }]}>
                 Chọn nguyên liệu
@@ -485,7 +508,12 @@ export default function CreateOrEditProposalScreen() {
         </View>
       </Modal>
 
-      <Snackbar visible={Boolean(snackError)} onDismiss={() => setSnackError(null)} duration={3200}>
+      <Snackbar
+        visible={Boolean(snackError)}
+        onDismiss={() => setSnackError(null)}
+        duration={3200}
+        wrapperStyle={{ bottom: insets.bottom }}
+      >
         {snackError}
       </Snackbar>
     </KeyboardSafeView>
@@ -595,7 +623,12 @@ const styles = StyleSheet.create({
   modalSheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 0,
     padding: 20,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
   modalHeader: {
     flexDirection: 'row',

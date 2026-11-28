@@ -79,6 +79,7 @@ export function IngredientCard({
         <IconButton
           icon="pencil-outline"
           size={20}
+          iconColor={tokens.textSecondary}
           onPress={() => onEdit(ingredient)}
           accessibilityLabel="Sửa tên nguyên liệu"
         />

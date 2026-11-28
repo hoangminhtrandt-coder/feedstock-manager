@@ -210,6 +210,8 @@ describe('Excel Export, PDF Export & Statistics Aggregation (Tests 16, 17 & Dash
     const html = buildProposalPdfHtml(matrix);
 
     expect(html).toContain('size: A4 landscape');
+    expect(html).toContain('-webkit-print-color-adjust: exact !important');
+    expect(html).toContain('color-scheme: light only');
     expect(html).toContain('&lt;Kiểm thử&gt;'); // HTML escaped
     expect(html).toContain('Bắp');
     expect(html).toContain('Thiếu 50 Kg');

@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Button, FAB, IconButton, Snackbar } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingState } from '@/components/common/LoadingState';
@@ -43,6 +44,7 @@ export default function ProposalTrackingScreen() {
   const router = useRouter();
   const { user, dataRevision, notifyLocalDataChanged, triggerManualSync } = useAuthSession();
   const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
 
   const [detail, setDetail] = useState<ProposalWithSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -172,6 +174,9 @@ export default function ProposalTrackingScreen() {
           headerRight: () => (
             <IconButton
               icon="pencil-outline"
+              size={22}
+              iconColor={tokens.text}
+              accessibilityLabel="Chỉnh sửa phiếu"
               onPress={() =>
                 router.push({
                   pathname: '/proposals/create',
@@ -184,7 +189,14 @@ export default function ProposalTrackingScreen() {
       />
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingLeft: Math.max(16, insets.left + 8),
+            paddingRight: Math.max(16, insets.right + 8),
+            paddingBottom: Math.max(100, insets.bottom + 92),
+          },
+        ]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={() => void handleRefresh()} />
         }
@@ -353,6 +365,7 @@ export default function ProposalTrackingScreen() {
                     <IconButton
                       icon="pencil-outline"
                       size={19}
+                      iconColor={tokens.textSecondary}
                       onPress={() => {
                         setEditingReceipt(r);
                         setPreselectedIngredientId(null);
@@ -383,7 +396,14 @@ export default function ProposalTrackingScreen() {
           setReceiptError(null);
           setReceiptModalOpen(true);
         }}
-        style={[styles.fab, { backgroundColor: tokens.primary }]}
+        style={[
+          styles.fab,
+          {
+            backgroundColor: tokens.primary,
+            bottom: Math.max(16, insets.bottom + 10),
+            right: Math.max(16, insets.right + 12),
+          },
+        ]}
         color={tokens.onPrimary}
       />
 
@@ -421,7 +441,12 @@ export default function ProposalTrackingScreen() {
         }}
       />
 
-      <Snackbar visible={Boolean(snackMsg)} onDismiss={() => setSnackMsg(null)} duration={2800}>
+      <Snackbar
+        visible={Boolean(snackMsg)}
+        onDismiss={() => setSnackMsg(null)}
+        duration={2800}
+        wrapperStyle={{ bottom: insets.bottom }}
+      >
         {snackMsg}
       </Snackbar>
     </View>

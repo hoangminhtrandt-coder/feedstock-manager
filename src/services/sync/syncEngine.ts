@@ -1,0 +1,165 @@
+import * as Network from 'expo-network';
+import {
+  getSyncCountsLocal,
+  listSyncQueueLocal,
+  markSyncQueueItemResult,
+  retryFailedSyncItemsLocal,
+} from '@/database/sqlite/repositories';
+import { isFirebaseConfigured } from '@/services/firebase/config';
+import { pushSyncQueueItemRemote } from '@/services/firebase/firestoreService';
+
+export interface SyncStatusSnapshot {
+  isOnline: boolean;
+  isSyncing: boolean;
+  pendingCount: number;
+  failedCount: number;
+  syncedCount: number;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+}
+
+type SyncListener = (snapshot: SyncStatusSnapshot) => void;
+
+class SyncCoordinator {
+  private activeUid: string | null = null;
+  private isSyncing = false;
+  private isOnline = true;
+  private lastError: string | null = null;
+  private listeners = new Set<SyncListener>();
+  private networkSub: { remove: () => void } | null = null;
+  private inflightFlush: Promise<SyncStatusSnapshot> | null = null;
+
+  public subscribe(listener: SyncListener): () => void {
+    this.listeners.add(listener);
+    void this.emitStatus();
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  public async startForUser(uid: string): Promise<void> {
+    this.activeUid = uid;
+    this.lastError = null;
+
+    const state = await Network.getNetworkStateAsync();
+    this.isOnline = Boolean(state.isConnected && state.isInternetReachable !== false);
+
+    if (!this.networkSub) {
+      this.networkSub = Network.addNetworkStateListener((event) => {
+        const nextOnline = Boolean(event.isConnected && event.isInternetReachable !== false);
+        const transitionedOnline = !this.isOnline && nextOnline;
+        this.isOnline = nextOnline;
+        void this.emitStatus();
+        if (transitionedOnline && this.activeUid) {
+          void this.flushQueue({ retryFailed: true });
+        }
+      });
+    }
+
+    await this.emitStatus();
+    if (this.isOnline) {
+      await this.flushQueue({ retryFailed: false });
+    }
+  }
+
+  public stop(): void {
+    this.activeUid = null;
+    this.isSyncing = false;
+    this.lastError = null;
+    if (this.networkSub) {
+      this.networkSub.remove();
+      this.networkSub = null;
+    }
+    void this.emitStatus();
+  }
+
+  public async getSnapshot(): Promise<SyncStatusSnapshot> {
+    if (!this.activeUid) {
+      return {
+        isOnline: this.isOnline,
+        isSyncing: false,
+        pendingCount: 0,
+        failedCount: 0,
+        syncedCount: 0,
+        lastSyncedAt: null,
+        lastError: this.lastError,
+      };
+    }
+
+    const counts = await getSyncCountsLocal(this.activeUid);
+    return {
+      isOnline: this.isOnline,
+      isSyncing: this.isSyncing,
+      pendingCount: counts.pending,
+      failedCount: counts.failed,
+      syncedCount: counts.synced,
+      lastSyncedAt: counts.lastSyncedAt,
+      lastError: this.lastError,
+    };
+  }
+
+  public async emitStatus(): Promise<void> {
+    const snap = await this.getSnapshot();
+    for (const listener of this.listeners) {
+      listener(snap);
+    }
+  }
+
+  public async flushQueue(options?: { retryFailed?: boolean }): Promise<SyncStatusSnapshot> {
+    if (this.inflightFlush) {
+      return this.inflightFlush;
+    }
+
+    this.inflightFlush = this.runFlush(options?.retryFailed ?? false).finally(() => {
+      this.inflightFlush = null;
+    });
+    return this.inflightFlush;
+  }
+
+  private async runFlush(retryFailed: boolean): Promise<SyncStatusSnapshot> {
+    const uid = this.activeUid;
+    if (!uid) {
+      return this.getSnapshot();
+    }
+
+    const net = await Network.getNetworkStateAsync();
+    this.isOnline = Boolean(net.isConnected && net.isInternetReachable !== false);
+
+    if (!this.isOnline || !isFirebaseConfigured()) {
+      await this.emitStatus();
+      return this.getSnapshot();
+    }
+
+    this.isSyncing = true;
+    this.lastError = null;
+    await this.emitStatus();
+
+    try {
+      if (retryFailed) {
+        await retryFailedSyncItemsLocal(uid);
+      }
+
+      const pendingItems = await listSyncQueueLocal(uid, ['pending']);
+      for (const queueItem of pendingItems) {
+        if (this.activeUid !== uid) {
+          break;
+        }
+        try {
+          await pushSyncQueueItemRemote(uid, queueItem);
+          await markSyncQueueItemResult(uid, queueItem, { ok: true });
+        } catch (err) {
+          const message = err instanceof Error ? err.message : 'Lỗi đồng bộ dữ liệu';
+          this.lastError = message;
+          await markSyncQueueItemResult(uid, queueItem, { ok: false, error: message });
+        }
+      }
+    } finally {
+      this.isSyncing = false;
+      await this.emitStatus();
+    }
+
+    return this.getSnapshot();
+  }
+}
+
+export const syncCoordinator = new SyncCoordinator();

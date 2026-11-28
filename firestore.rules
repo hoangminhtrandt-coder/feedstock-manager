@@ -1,0 +1,95 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isPositiveNumber(val) {
+      return (val is int || val is float) && val > 0;
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    // Root user namespace: strict UID isolation
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      // User profile document: users/{uid}/profile/{docId}
+      match /profile/{profileId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.uid == uid
+          && isNonEmptyString(request.resource.data.email, 320);
+        allow delete: if false;
+      }
+
+      // Ingredient catalog: users/{uid}/ingredients/{ingredientId}
+      match /ingredients/{ingredientId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.ownerUid == uid
+          && isNonEmptyString(request.resource.data.name, 120)
+          && isNonEmptyString(request.resource.data.unit, 24)
+          && request.resource.data.isActive is bool;
+        allow delete: if isOwner(uid);
+      }
+
+      // Proposals: users/{uid}/proposals/{proposalId}
+      match /proposals/{proposalId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.ownerUid == uid
+          && isNonEmptyString(request.resource.data.code, 40)
+          && isNonEmptyString(request.resource.data.title, 200)
+          && isValidDateKey(request.resource.data.startDate)
+          && isValidDateKey(request.resource.data.endDate)
+          && request.resource.data.endDate >= request.resource.data.startDate
+          && request.resource.data.createdByUid == uid;
+        allow delete: if isOwner(uid);
+
+        // Proposal line items: users/{uid}/proposals/{proposalId}/items/{itemId}
+        match /items/{itemId} {
+          allow read: if isOwner(uid);
+          allow create, update: if isOwner(uid)
+            && request.resource.data.ownerUid == uid
+            && request.resource.data.proposalId == proposalId
+            && isNonEmptyString(request.resource.data.ingredientId, 128)
+            && isNonEmptyString(request.resource.data.ingredientNameSnapshot, 120)
+            && isPositiveNumber(request.resource.data.proposedQuantity);
+          allow delete: if isOwner(uid);
+        }
+
+        // Receipt transactions: users/{uid}/proposals/{proposalId}/receipts/{receiptId}
+        match /receipts/{receiptId} {
+          allow read: if isOwner(uid);
+          allow create, update: if isOwner(uid)
+            && request.resource.data.ownerUid == uid
+            && request.resource.data.proposalId == proposalId
+            && isNonEmptyString(request.resource.data.ingredientId, 128)
+            && isNonEmptyString(request.resource.data.ingredientNameSnapshot, 120)
+            && isValidDateKey(request.resource.data.receiptDate)
+            && isPositiveNumber(request.resource.data.quantity)
+            && request.resource.data.createdByUid == uid;
+          allow delete: if isOwner(uid);
+        }
+      }
+    }
+
+    // Deny all access outside authenticated user boundary
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

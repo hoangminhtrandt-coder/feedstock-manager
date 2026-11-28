@@ -62,10 +62,16 @@ export async function buildProposalTrackingWorkbook(
 
   sheet.getRow(5).height = 8;
 
+  const uniqueUnits = Array.from(
+    new Set(matrix.rows.map((r) => r.unit).filter(Boolean))
+  );
+  const singleUnit = uniqueUnits.length === 1 ? uniqueUnits[0] : null;
+  const proposedColHeader = singleUnit ? `ĐX (${singleUnit})` : 'ĐX';
+
   // Table header row (Row 6)
   const headers = [
     'Nguyên liệu',
-    'ĐX (Kg)',
+    proposedColHeader,
     ...matrix.dateColumns.map((d) => formatDateShort(d)),
     'Ghi chú / Tình trạng',
   ];
@@ -92,8 +98,12 @@ export async function buildProposalTrackingWorkbook(
 
   matrix.rows.forEach((row, idx) => {
     const excelRowIdx = 7 + idx;
+    const ingredientLabel =
+      singleUnit === null || (row.unit && row.unit !== 'Kg')
+        ? `${row.ingredientName} (${row.unit})`
+        : row.ingredientName;
     const rowValues: (string | number)[] = [
-      row.ingredientName,
+      ingredientLabel,
       row.proposedQuantity,
       ...matrix.dateColumns.map((dateKey) => {
         const val = row.dailyTotals[dateKey];
@@ -158,11 +168,12 @@ export async function buildProposalTrackingWorkbook(
 
   // Summary section
   const summaryStartRow = 7 + matrix.rows.length + 1;
+  const summaryUnitSuffix = singleUnit ? ` ${singleUnit}` : '';
   const summaryItems: Array<{ label: string; value: number; color: string }> = [
-    { label: 'Tổng số Kg đề xuất (tham khảo)', value: matrix.summary.totalProposed, color: 'FF0F172A' },
-    { label: 'Tổng số Kg đã nhập (tham khảo)', value: matrix.summary.totalReceived, color: 'FF0284C7' },
-    { label: 'Tổng số Kg còn thiếu (tham khảo)', value: matrix.summary.totalShortage, color: 'FFDC2626' },
-    { label: 'Tổng số Kg nhập dư (tham khảo)', value: matrix.summary.totalSurplus, color: 'FF0D9488' },
+    { label: `Tổng đề xuất${summaryUnitSuffix} (tham khảo)`, value: matrix.summary.totalProposed, color: 'FF0F172A' },
+    { label: `Tổng đã nhập${summaryUnitSuffix} (tham khảo)`, value: matrix.summary.totalReceived, color: 'FF0284C7' },
+    { label: `Tổng còn thiếu${summaryUnitSuffix} (tham khảo)`, value: matrix.summary.totalShortage, color: 'FFDC2626' },
+    { label: `Tổng nhập dư${summaryUnitSuffix} (tham khảo)`, value: matrix.summary.totalSurplus, color: 'FF0D9488' },
   ];
 
   summaryItems.forEach((item, idx) => {

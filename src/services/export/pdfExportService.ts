@@ -13,6 +13,12 @@ export function buildProposalPdfHtml(matrix: TrackingMatrix): string {
   const isLandscape = matrix.dateColumns.length > 3;
   const orientation = isLandscape ? 'landscape' : 'portrait';
   const exportedAt = formatDateTimeVN(new Date());
+  const uniqueUnits = Array.from(
+    new Set(matrix.rows.map((r) => r.unit).filter(Boolean))
+  );
+  const singleUnit = uniqueUnits.length === 1 ? uniqueUnits[0] : null;
+  const summaryUnitSuffix = singleUnit ? ` ${singleUnit}` : '';
+  const proposedHeader = singleUnit ? `ĐX (${singleUnit})` : 'ĐX';
 
   const dateHeaderCells = matrix.dateColumns
     .map((d) => `<th class="num">${escapeHtml(formatDateShort(d))}</th>`)
@@ -35,10 +41,14 @@ export function buildProposalPdfHtml(matrix: TrackingMatrix): string {
           : row.difference < 0
             ? 'status-short'
             : 'status-surplus';
+      const displayIngredient =
+        singleUnit === null || (row.unit && row.unit !== 'Kg')
+          ? `${row.ingredientName} (${row.unit})`
+          : row.ingredientName;
 
       return `
         <tr class="${idx % 2 === 1 ? 'alt' : ''}">
-          <td class="name">${escapeHtml(row.ingredientName)}</td>
+          <td class="name">${escapeHtml(displayIngredient)}</td>
           <td class="num bold">${escapeHtml(formatKg(row.proposedQuantity))}</td>
           ${dateCells}
           <td class="status ${statusClass}">${escapeHtml(row.statusNote)}</td>
@@ -253,7 +263,7 @@ export function buildProposalPdfHtml(matrix: TrackingMatrix): string {
     <thead>
       <tr>
         <th>Nguyên liệu</th>
-        <th class="num">ĐX (Kg)</th>
+        <th class="num">${escapeHtml(proposedHeader)}</th>
         ${dateHeaderCells}
         <th>Ghi chú / Tình trạng</th>
       </tr>
@@ -270,25 +280,25 @@ export function buildProposalPdfHtml(matrix: TrackingMatrix): string {
         <tr>
           <td>
             <div>Tổng ĐX</div>
-            <div class="summary-val">${escapeHtml(formatKg(matrix.summary.totalProposed))} Kg</div>
+            <div class="summary-val">${escapeHtml(formatKg(matrix.summary.totalProposed))}${escapeHtml(summaryUnitSuffix)}</div>
           </td>
           <td>
             <div>Tổng đã nhập</div>
             <div class="summary-val" style="color:#0284C7">${escapeHtml(
               formatKg(matrix.summary.totalReceived)
-            )} Kg</div>
+            )}${escapeHtml(summaryUnitSuffix)}</div>
           </td>
           <td>
             <div>Tổng còn thiếu</div>
             <div class="summary-val" style="color:#DC2626">${escapeHtml(
               formatKg(matrix.summary.totalShortage)
-            )} Kg</div>
+            )}${escapeHtml(summaryUnitSuffix)}</div>
           </td>
           <td>
             <div>Tổng nhập dư</div>
             <div class="summary-val" style="color:#0D9488">${escapeHtml(
               formatKg(matrix.summary.totalSurplus)
-            )} Kg</div>
+            )}${escapeHtml(summaryUnitSuffix)}</div>
           </td>
         </tr>
       </tbody>

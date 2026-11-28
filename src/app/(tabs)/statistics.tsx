@@ -54,10 +54,12 @@ export default function StatisticsScreen() {
     [proposals, ingredients, receipts, preset, customStart, customEnd, selectedIngredientId]
   );
 
-  const selectedIngredientName = useMemo(
-    () => ingredients.find((i) => i.id === selectedIngredientId)?.name ?? null,
+  const selectedIngredient = useMemo(
+    () => ingredients.find((i) => i.id === selectedIngredientId) ?? null,
     [ingredients, selectedIngredientId]
   );
+  const selectedIngredientName = selectedIngredient?.name ?? null;
+  const selectedIngredientUnit = selectedIngredient?.unit ?? null;
 
   if (loadingP || loadingI || loadingR) {
     return <LoadingState message="Đang tổng hợp thống kê..." />;
@@ -194,6 +196,7 @@ export default function StatisticsScreen() {
       <ChartSection
         dataset={dataset}
         selectedIngredientName={selectedIngredientName}
+        selectedIngredientUnit={selectedIngredientUnit}
       />
     </ScrollView>
   );

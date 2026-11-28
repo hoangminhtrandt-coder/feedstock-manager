@@ -1,4 +1,5 @@
 import type { IngredientTrackingStatus, PeriodFilterPreset, ProposalStatus } from '@/types';
+import { normalizeIngredientName } from '@/utils/text';
 
 export const APP_TIMEZONE = 'Asia/Ho_Chi_Minh';
 export const VIETNAM_UTC_OFFSET_HOURS = 7;
@@ -15,6 +16,16 @@ export const DEFAULT_INGREDIENTS: readonly string[] = [
   'Men',
   'Rỉ mật đường',
 ] as const;
+
+export const DEFAULT_INGREDIENT_UNITS: Readonly<Record<string, string>> = {
+  men: 'Bịch',
+  'rỉ mật đường': 'Canl',
+};
+
+export function getDefaultIngredientUnit(name: string): string {
+  const normalized = normalizeIngredientName(name);
+  return DEFAULT_INGREDIENT_UNITS[normalized] ?? DEFAULT_UNIT;
+}
 
 export const INGREDIENT_STATUS_LABELS: Record<IngredientTrackingStatus, string> = {
   not_received: 'Chưa nhập',

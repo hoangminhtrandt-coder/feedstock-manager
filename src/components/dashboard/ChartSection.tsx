@@ -11,14 +11,17 @@ import { formatKg } from '@/utils/number';
 export function ChartSection({
   dataset,
   selectedIngredientName,
+  selectedIngredientUnit,
 }: {
   dataset: StatisticsDataset;
   selectedIngredientName: string | null;
+  selectedIngredientUnit?: string | null;
 }) {
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const chartWidth = Math.max(240, width - 84 - insets.left - insets.right);
+  const activeUnit = selectedIngredientUnit?.trim() || 'Đơn vị';
 
   const dailyData = dataset.dailyReceipts.map((d) => ({
     value: d.totalKg,
@@ -71,7 +74,7 @@ export function ChartSection({
         </Text>
         <Text style={[styles.cardSubtitle, { color: tokens.textSecondary }]}>
           {selectedIngredientName
-            ? `Đơn vị Kg thuần của ${selectedIngredientName}`
+            ? `Đơn vị ${activeUnit} thuần của ${selectedIngredientName}`
             : 'Chỉ số tham khảo theo lượt nhập — chọn từng nguyên liệu bên trên để tách riêng'}
         </Text>
         {dailyData.length === 0 ? (
@@ -115,7 +118,7 @@ export function ChartSection({
           2. Lượng nhập theo từng nguyên liệu
         </Text>
         <Text style={[styles.cardSubtitle, { color: tokens.textSecondary }]}>
-          Tách biệt hoàn toàn theo từng loại nguyên liệu (Kg)
+          Tách biệt hoàn toàn theo từng loại nguyên liệu (theo đơn vị riêng)
         </Text>
         {ingredientBars.length === 0 ? (
           <EmptyState
@@ -153,11 +156,15 @@ export function ChartSection({
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>
             <View style={[styles.dot, { backgroundColor: tokens.primary }]} />
-            <Text style={[styles.legendText, { color: tokens.textSecondary }]}>Đề xuất (Kg)</Text>
+            <Text style={[styles.legendText, { color: tokens.textSecondary }]}>
+              {selectedIngredientUnit ? `Đề xuất (${selectedIngredientUnit})` : 'Đề xuất'}
+            </Text>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.dot, { backgroundColor: tokens.info }]} />
-            <Text style={[styles.legendText, { color: tokens.textSecondary }]}>Thực nhập (Kg)</Text>
+            <Text style={[styles.legendText, { color: tokens.textSecondary }]}>
+              {selectedIngredientUnit ? `Thực nhập (${selectedIngredientUnit})` : 'Thực nhập'}
+            </Text>
           </View>
         </View>
         {comparisonBars.length === 0 ? (
@@ -195,7 +202,7 @@ export function ChartSection({
         </Text>
         <Text style={[styles.cardSubtitle, { color: tokens.textSecondary }]}>
           {selectedIngredientName
-            ? `Khối lượng ${selectedIngredientName} theo tháng (Kg)`
+            ? `Số lượng ${selectedIngredientName} theo tháng (${activeUnit})`
             : 'Chỉ số tham khảo tổng lượt nhập theo tháng'}
         </Text>
         {monthlyBars.length === 0 ? (

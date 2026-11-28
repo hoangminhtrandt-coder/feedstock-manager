@@ -42,6 +42,9 @@ describe('SQLite Local Persistence, History Preservation, UID Isolation & Sync Q
 
     const seededA = await seedDefaultIngredientsLocal(uidA, db);
     expect(seededA.map((i) => i.name)).toHaveLength(DEFAULT_INGREDIENTS.length);
+    expect(seededA.find((i) => i.name === 'Men')?.unit).toBe('Bịch');
+    expect(seededA.find((i) => i.name === 'Rỉ mật đường')?.unit).toBe('Canl');
+    expect(seededA.find((i) => i.name === 'Bắp')?.unit).toBe('Kg');
 
     // User B has isolated empty space before seeding
     const listBEmpty = await listIngredientsLocal(uidB, undefined, db);

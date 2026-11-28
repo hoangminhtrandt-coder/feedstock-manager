@@ -54,6 +54,11 @@ export function DynamicReceiptTable({
     return { header: 11.5, body: 12, pill: 11, cellPad: 5 };
   }, [layout.fontScale]);
 
+  const summaryUnitSuffix = useMemo(() => {
+    const units = Array.from(new Set(matrix.rows.map((r) => r.unit).filter(Boolean)));
+    return units.length === 1 ? ` ${units[0]}` : '';
+  }, [matrix.rows]);
+
   const getStatusColors = (row: TrackingMatrixRow) => {
     if (row.difference === 0) {
       return {
@@ -324,8 +329,12 @@ export function DynamicReceiptTable({
                         { color: tokens.text, fontSize: fontSizes.body },
                       ]}
                       numberOfLines={2}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.82}
                     >
-                      {row.ingredientName}
+                      {row.unit && row.unit !== 'Kg'
+                        ? `${row.ingredientName} (${row.unit})`
+                        : row.ingredientName}
                     </Text>
                   </View>
                   <View
@@ -388,7 +397,8 @@ export function DynamicReceiptTable({
               Tổng đề xuất
             </Text>
             <Text style={[styles.summaryValue, { color: tokens.text }]}>
-              {formatTableQuantity(matrix.summary.totalProposed)} Kg
+              {formatTableQuantity(matrix.summary.totalProposed)}
+              {summaryUnitSuffix}
             </Text>
           </View>
           <View style={[styles.summaryItem, { width: isLandscape ? '23%' : '47%' }]}>
@@ -396,7 +406,8 @@ export function DynamicReceiptTable({
               Tổng đã nhập
             </Text>
             <Text style={[styles.summaryValue, { color: tokens.info }]}>
-              {formatTableQuantity(matrix.summary.totalReceived)} Kg
+              {formatTableQuantity(matrix.summary.totalReceived)}
+              {summaryUnitSuffix}
             </Text>
           </View>
           <View style={[styles.summaryItem, { width: isLandscape ? '23%' : '47%' }]}>
@@ -404,7 +415,8 @@ export function DynamicReceiptTable({
               Tổng còn thiếu
             </Text>
             <Text style={[styles.summaryValue, { color: tokens.shortage }]}>
-              {formatTableQuantity(matrix.summary.totalShortage)} Kg
+              {formatTableQuantity(matrix.summary.totalShortage)}
+              {summaryUnitSuffix}
             </Text>
           </View>
           <View style={[styles.summaryItem, { width: isLandscape ? '23%' : '47%' }]}>
@@ -412,12 +424,13 @@ export function DynamicReceiptTable({
               Tổng nhập dư
             </Text>
             <Text style={[styles.summaryValue, { color: tokens.surplus }]}>
-              {formatTableQuantity(matrix.summary.totalSurplus)} Kg
+              {formatTableQuantity(matrix.summary.totalSurplus)}
+              {summaryUnitSuffix}
             </Text>
           </View>
         </View>
         <Text style={[styles.disclaimer, { color: tokens.textSecondary }]}>
-          * Chỉ số tổng hợp mang tính tham khảo vì có thể cộng các loại nguyên liệu khác nhau.
+          * Chỉ số tổng hợp mang tính tham khảo vì có thể cộng các loại nguyên liệu và đơn vị khác nhau.
         </Text>
       </View>
     </View>

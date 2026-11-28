@@ -291,4 +291,94 @@ describe('Excel Export, PDF Export & Statistics Aggregation (Tests 16, 17 & Dash
       buildProposalReportFilename('Đề xuất / Tuần 1', '2026-11-28T17:00:00.000Z', 'pdf')
     ).toBe('Đề_xuất_-_Tuần_1_29-11-2026_00h00.pdf');
   });
+
+  it('renders custom units Bịch and Canl in mixed-unit Excel and PDF reports', async () => {
+    const mixedItems: ProposalItem[] = [
+      ...items,
+      {
+        id: 'it-men',
+        proposalId: proposal.id,
+        ownerUid: 'uid-1',
+        ingredientId: 'men',
+        ingredientNameSnapshot: 'Men',
+        unitSnapshot: 'Bịch',
+        proposedQuantity: 10,
+        notes: '',
+        sortOrder: 3,
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'it-molasses',
+        proposalId: proposal.id,
+        ownerUid: 'uid-1',
+        ingredientId: 'ri-mat',
+        ingredientNameSnapshot: 'Rỉ mật đường',
+        unitSnapshot: 'Canl',
+        proposedQuantity: 4,
+        notes: '',
+        sortOrder: 4,
+        createdAt: '',
+        updatedAt: '',
+      },
+    ];
+    const mixedReceipts: Receipt[] = [
+      ...receipts,
+      {
+        id: 'r-men',
+        proposalId: proposal.id,
+        ownerUid: 'uid-1',
+        ingredientId: 'men',
+        ingredientNameSnapshot: 'Men',
+        unitSnapshot: 'Bịch',
+        receiptDate: '2026-11-11',
+        receivedAt: '2026-11-11T09:00:00.000Z',
+        quantity: 6,
+        notes: '',
+        createdByUid: 'uid-1',
+        createdByName: 'Nguyễn Văn A',
+        updatedByUid: 'uid-1',
+        isDeleted: false,
+        createdAt: '2026-11-11T09:00:00.000Z',
+        updatedAt: '2026-11-11T09:00:00.000Z',
+        syncStatus: 'synced',
+        version: 1,
+      },
+      {
+        id: 'r-molasses',
+        proposalId: proposal.id,
+        ownerUid: 'uid-1',
+        ingredientId: 'ri-mat',
+        ingredientNameSnapshot: 'Rỉ mật đường',
+        unitSnapshot: 'Canl',
+        receiptDate: '2026-11-11',
+        receivedAt: '2026-11-11T09:00:00.000Z',
+        quantity: 6,
+        notes: '',
+        createdByUid: 'uid-1',
+        createdByName: 'Nguyễn Văn A',
+        updatedByUid: 'uid-1',
+        isDeleted: false,
+        createdAt: '2026-11-11T09:00:00.000Z',
+        updatedAt: '2026-11-11T09:00:00.000Z',
+        syncStatus: 'synced',
+        version: 1,
+      },
+    ];
+
+    const matrix = buildTrackingMatrix(proposal, mixedItems, mixedReceipts);
+    const html = buildProposalPdfHtml(matrix);
+    expect(html).toContain('Men (Bịch)');
+    expect(html).toContain('Rỉ mật đường (Canl)');
+    expect(html).toContain('Thiếu 4 Bịch');
+    expect(html).toContain('Dư 2 Canl');
+
+    const wb = await buildProposalTrackingWorkbook(matrix);
+    const sheet = wb.getWorksheet('Theo dõi nhập hàng')!;
+    expect(sheet.getRow(6).getCell(2).value).toBe('ĐX');
+    expect(sheet.getRow(10).getCell(1).value).toBe('Men (Bịch)');
+    expect(sheet.getRow(10).getCell(7).value).toBe('Thiếu 4 Bịch');
+    expect(sheet.getRow(11).getCell(1).value).toBe('Rỉ mật đường (Canl)');
+    expect(sheet.getRow(11).getCell(7).value).toBe('Dư 2 Canl');
+  });
 });

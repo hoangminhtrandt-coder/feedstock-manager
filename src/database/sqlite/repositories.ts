@@ -1,5 +1,9 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { DEFAULT_INGREDIENTS, DEFAULT_UNIT } from '@/constants';
+import {
+  DEFAULT_INGREDIENTS,
+  DEFAULT_UNIT,
+  getDefaultIngredientUnit,
+} from '@/constants';
 import { getDatabase } from '@/database/sqlite/client';
 import {
   calculateProposalStatus,
@@ -534,7 +538,7 @@ export async function seedDefaultIngredientsLocal(
           id: getDefaultIngredientId(ownerUid, name),
           ownerUid,
           name,
-          unit: DEFAULT_UNIT,
+          unit: getDefaultIngredientUnit(name),
           isActive: true,
           isDeleted: false,
           createdAt: now,

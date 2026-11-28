@@ -1,5 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { getDefaultIngredientUnit } from '@/constants';
 import { getCurrentIsoTimestamp } from '@/utils/date';
+import { generateId } from '@/utils/id';
+import { normalizeIngredientName } from '@/utils/text';
 
 interface Migration {
   version: number;
@@ -142,6 +145,230 @@ const MIGRATIONS: Migration[] = [
           last_synced_at TEXT
         );
       `);
+    },
+  },
+  {
+    version: 2,
+    name: 'default_units_men_and_molasses',
+    up: async (db) => {
+      const now = getCurrentIsoTimestamp();
+      const targets = new Set(['men', 'rỉ mật đường']);
+
+      const ingRows = await db.getAllAsync<{
+        id: string;
+        owner_uid: string;
+        name: string;
+        unit: string;
+        is_active: number;
+        is_deleted: number;
+        created_at: string;
+        version: number;
+      }>('SELECT id, owner_uid, name, unit, is_active, is_deleted, created_at, version FROM ingredients WHERE is_deleted = 0');
+
+      const affectedProposalIds = new Map<string, string>(); // proposalId -> ownerUid
+
+      for (const row of ingRows) {
+        const normName = normalizeIngredientName(row.name);
+        if (!targets.has(normName) || row.unit !== 'Kg') continue;
+
+        const targetUnit = getDefaultIngredientUnit(row.name);
+        const nextVersion = row.version + 1;
+
+        await db.runAsync(
+          `UPDATE ingredients SET unit = ?, updated_at = ?, sync_status = 'pending', version = ?
+           WHERE id = ? AND owner_uid = ?`,
+          [targetUnit, now, nextVersion, row.id, row.owner_uid]
+        );
+
+        const ingPayload = JSON.stringify({
+          id: row.id,
+          ownerUid: row.owner_uid,
+          name: row.name,
+          unit: targetUnit,
+          isActive: row.is_active === 1,
+          isDeleted: row.is_deleted === 1,
+          createdAt: row.created_at,
+          updatedAt: now,
+          syncStatus: 'pending',
+          version: nextVersion,
+        });
+
+        await db.runAsync(
+          `INSERT INTO sync_queue (
+            id, owner_uid, entity_type, entity_id, parent_id, operation,
+            payload_json, status, retry_count, last_error, created_at, updated_at, synced_at
+          ) VALUES (?, ?, 'ingredient', ?, NULL, 'UPSERT', ?, 'pending', 0, NULL, ?, ?, NULL)`,
+          [generateId(), row.owner_uid, row.id, ingPayload, now, now]
+        );
+
+        const linkedItems = await db.getAllAsync<{ proposal_id: string }>(
+          `SELECT DISTINCT proposal_id FROM proposal_items
+           WHERE owner_uid = ? AND ingredient_id = ? AND unit_snapshot = 'Kg'`,
+          [row.owner_uid, row.id]
+        );
+        for (const item of linkedItems) {
+          affectedProposalIds.set(item.proposal_id, row.owner_uid);
+        }
+
+        await db.runAsync(
+          `UPDATE proposal_items SET unit_snapshot = ?, updated_at = ?
+           WHERE owner_uid = ? AND ingredient_id = ? AND unit_snapshot = 'Kg'`,
+          [targetUnit, now, row.owner_uid, row.id]
+        );
+
+        const receiptRows = await db.getAllAsync<{
+          id: string;
+          proposal_id: string;
+          owner_uid: string;
+          ingredient_id: string;
+          ingredient_name_snapshot: string;
+          receipt_date: string;
+          received_at: string;
+          quantity: number;
+          notes: string;
+          created_by_uid: string;
+          created_by_name: string;
+          updated_by_uid: string;
+          is_deleted: number;
+          created_at: string;
+          version: number;
+        }>(
+          `SELECT * FROM receipts WHERE owner_uid = ? AND ingredient_id = ? AND unit_snapshot = 'Kg' AND is_deleted = 0`,
+          [row.owner_uid, row.id]
+        );
+
+        for (const rec of receiptRows) {
+          const recNextVer = rec.version + 1;
+          await db.runAsync(
+            `UPDATE receipts SET unit_snapshot = ?, updated_at = ?, sync_status = 'pending', version = ?
+             WHERE id = ? AND owner_uid = ?`,
+            [targetUnit, now, recNextVer, rec.id, rec.owner_uid]
+          );
+          const recPayload = JSON.stringify({
+            id: rec.id,
+            proposalId: rec.proposal_id,
+            ownerUid: rec.owner_uid,
+            ingredientId: rec.ingredient_id,
+            ingredientNameSnapshot: rec.ingredient_name_snapshot,
+            unitSnapshot: targetUnit,
+            receiptDate: rec.receipt_date,
+            receivedAt: rec.received_at,
+            quantity: rec.quantity,
+            notes: rec.notes,
+            createdByUid: rec.created_by_uid,
+            createdByName: rec.created_by_name,
+            updatedByUid: rec.updated_by_uid,
+            isDeleted: rec.is_deleted === 1,
+            createdAt: rec.created_at,
+            updatedAt: now,
+            syncStatus: 'pending',
+            version: recNextVer,
+          });
+          await db.runAsync(
+            `INSERT INTO sync_queue (
+              id, owner_uid, entity_type, entity_id, parent_id, operation,
+              payload_json, status, retry_count, last_error, created_at, updated_at, synced_at
+            ) VALUES (?, ?, 'receipt', ?, ?, 'UPSERT', ?, 'pending', 0, NULL, ?, ?, NULL)`,
+            [generateId(), rec.owner_uid, rec.id, rec.proposal_id, recPayload, now, now]
+          );
+        }
+      }
+
+      for (const [proposalId, ownerUid] of affectedProposalIds.entries()) {
+        const pRow = await db.getFirstAsync<{
+          id: string;
+          owner_uid: string;
+          code: string;
+          title: string;
+          start_date: string;
+          end_date: string;
+          notes: string;
+          created_by_uid: string;
+          created_by_name: string;
+          status: string;
+          shared_with_json: string;
+          is_deleted: number;
+          created_at: string;
+          version: number;
+        }>(
+          'SELECT * FROM proposals WHERE id = ? AND owner_uid = ? AND is_deleted = 0',
+          [proposalId, ownerUid]
+        );
+        if (!pRow) continue;
+
+        const nextPropVer = pRow.version + 1;
+        await db.runAsync(
+          `UPDATE proposals SET updated_at = ?, sync_status = 'pending', version = ? WHERE id = ? AND owner_uid = ?`,
+          [now, nextPropVer, proposalId, ownerUid]
+        );
+
+        const items = await db.getAllAsync<{
+          id: string;
+          proposal_id: string;
+          owner_uid: string;
+          ingredient_id: string;
+          ingredient_name_snapshot: string;
+          unit_snapshot: string;
+          proposed_quantity: number;
+          notes: string;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        }>(
+          'SELECT * FROM proposal_items WHERE proposal_id = ? AND owner_uid = ? ORDER BY sort_order ASC',
+          [proposalId, ownerUid]
+        );
+
+        let sharedWithUids: string[] = [];
+        try {
+          const parsed = JSON.parse(pRow.shared_with_json);
+          if (Array.isArray(parsed)) sharedWithUids = parsed;
+        } catch {
+          sharedWithUids = [];
+        }
+
+        const propPayload = JSON.stringify({
+          proposal: {
+            id: pRow.id,
+            ownerUid: pRow.owner_uid,
+            code: pRow.code,
+            title: pRow.title,
+            startDate: pRow.start_date,
+            endDate: pRow.end_date,
+            notes: pRow.notes,
+            createdByUid: pRow.created_by_uid,
+            createdByName: pRow.created_by_name,
+            status: pRow.status,
+            sharedWithUids,
+            isDeleted: pRow.is_deleted === 1,
+            createdAt: pRow.created_at,
+            updatedAt: now,
+            syncStatus: 'pending',
+            version: nextPropVer,
+          },
+          items: items.map((it) => ({
+            id: it.id,
+            proposalId: it.proposal_id,
+            ownerUid: it.owner_uid,
+            ingredientId: it.ingredient_id,
+            ingredientNameSnapshot: it.ingredient_name_snapshot,
+            unitSnapshot: it.unit_snapshot,
+            proposedQuantity: it.proposed_quantity,
+            notes: it.notes,
+            sortOrder: it.sort_order,
+            createdAt: it.created_at,
+            updatedAt: it.updated_at,
+          })),
+        });
+
+        await db.runAsync(
+          `INSERT INTO sync_queue (
+            id, owner_uid, entity_type, entity_id, parent_id, operation,
+            payload_json, status, retry_count, last_error, created_at, updated_at, synced_at
+          ) VALUES (?, ?, 'proposal', ?, NULL, 'UPSERT', ?, 'pending', 0, NULL, ?, ?, NULL)`,
+          [generateId(), ownerUid, proposalId, propPayload, now, now]
+        );
+      }
     },
   },
 ];

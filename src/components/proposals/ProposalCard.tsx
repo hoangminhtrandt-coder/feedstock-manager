@@ -28,6 +28,10 @@ export function ProposalCard({
     proposal.totalProposed > 0
       ? Math.min(1, proposal.totalReceived / proposal.totalProposed)
       : 0;
+  const uniqueUnits = Array.from(
+    new Set(proposal.items.map((item) => item.unitSnapshot).filter(Boolean))
+  );
+  const unitSuffix = uniqueUnits.length === 1 ? ` ${uniqueUnits[0]}` : '';
 
   return (
     <TouchableOpacity
@@ -127,13 +131,15 @@ export function ProposalCard({
         <View style={styles.statItem}>
           <Text style={[styles.statLabel, { color: tokens.textSecondary }]}>Đề xuất</Text>
           <Text style={[styles.statVal, { color: tokens.text }]}>
-            {formatKg(proposal.totalProposed)} Kg
+            {formatKg(proposal.totalProposed)}
+            {unitSuffix}
           </Text>
         </View>
         <View style={styles.statItem}>
           <Text style={[styles.statLabel, { color: tokens.textSecondary }]}>Đã nhập</Text>
           <Text style={[styles.statVal, { color: tokens.info }]}>
-            {formatKg(proposal.totalReceived)} Kg
+            {formatKg(proposal.totalReceived)}
+            {unitSuffix}
           </Text>
         </View>
         <View style={styles.statItem}>

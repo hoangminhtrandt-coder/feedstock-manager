@@ -1,3 +1,4 @@
+import { DEFAULT_UNIT } from '@/constants';
 import type {
   IngredientTrackingStatus,
   Proposal,
@@ -154,16 +155,18 @@ export function calculateIngredientStatus(
  */
 export function formatIngredientDifferenceNote(
   proposedQuantity: number,
-  totalReceived: number
+  totalReceived: number,
+  unit: string = DEFAULT_UNIT
 ): string {
   const difference = roundQuantity(totalReceived - proposedQuantity);
+  const safeUnit = unit.trim() || DEFAULT_UNIT;
   if (difference === 0) {
     return 'Đủ';
   }
   if (difference < 0) {
-    return `Thiếu ${formatKg(Math.abs(difference))} Kg`;
+    return `Thiếu ${formatKg(Math.abs(difference))} ${safeUnit}`;
   }
-  return `Dư ${formatKg(difference)} Kg`;
+  return `Dư ${formatKg(difference)} ${safeUnit}`;
 }
 
 /**
@@ -205,13 +208,14 @@ export function buildTrackingMatrix(
     const shortage = calculateShortage(item.proposedQuantity, totalReceived);
     const surplus = calculateSurplus(item.proposedQuantity, totalReceived);
     const status = calculateIngredientStatus(item.proposedQuantity, totalReceived);
-    const statusNote = formatIngredientDifferenceNote(item.proposedQuantity, totalReceived);
+    const unit = item.unitSnapshot || DEFAULT_UNIT;
+    const statusNote = formatIngredientDifferenceNote(item.proposedQuantity, totalReceived, unit);
 
     return {
       itemId: item.id,
       ingredientId: item.ingredientId,
       ingredientName: item.ingredientNameSnapshot,
-      unit: item.unitSnapshot,
+      unit,
       proposedQuantity: roundQuantity(item.proposedQuantity),
       dailyTotals,
       totalReceived,

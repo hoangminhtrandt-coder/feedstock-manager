@@ -106,6 +106,9 @@ describe('Domain Calculations & Business Logic', () => {
     expect(calculateSurplus(600, 625.5)).toBe(25.5);
     expect(calculateIngredientStatus(600, 625.5)).toBe('surplus');
     expect(formatIngredientDifferenceNote(600, 625.5)).toBe('Dư 25,5 Kg');
+
+    expect(formatIngredientDifferenceNote(10, 6, 'Bịch')).toBe('Thiếu 4 Bịch');
+    expect(formatIngredientDifferenceNote(5, 7, 'Canl')).toBe('Dư 2 Canl');
   });
 
   it('computes overall proposal status from actual item fulfillment', () => {

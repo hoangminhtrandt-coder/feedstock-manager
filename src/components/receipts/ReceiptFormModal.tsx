@@ -2,15 +2,21 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import React, { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { Button, HelperText, TextInput } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DatePickerField } from '@/components/common/DatePickerField';
+import { QuantityInput } from '@/components/common/QuantityInput';
+import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import {
   receiptFormSchema,
   type ReceiptFormInput,
@@ -19,6 +25,7 @@ import {
 import { useAppTheme } from '@/theme/ThemeProvider';
 import type { ProposalItem, Receipt } from '@/types';
 import { getTodayDateKey } from '@/utils/date';
+import { formatQuantityForInput } from '@/utils/number';
 
 export function ReceiptFormModal({
   visible,
@@ -40,6 +47,9 @@ export function ReceiptFormModal({
   onDismiss: () => void;
 }) {
   const { tokens } = useAppTheme();
+  const keyboardHeight = useKeyboardHeight();
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
 
   const {
     control,
@@ -63,7 +73,7 @@ export function ReceiptFormModal({
       reset({
         receiptDate: editingReceipt.receiptDate,
         ingredientId: editingReceipt.ingredientId,
-        quantity: String(editingReceipt.quantity),
+        quantity: formatQuantityForInput(editingReceipt.quantity),
         notes: editingReceipt.notes,
       });
     } else {
@@ -84,144 +94,177 @@ export function ReceiptFormModal({
     onSubmit({ ...values, item: matchedItem });
   };
 
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onDismiss}>
-      <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: tokens.surface }]}>
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: tokens.text }]}>
-              {editingReceipt ? 'Chỉnh sửa giao dịch nhập' : '+ Nhập nguyên liệu'}
-            </Text>
-            <Button onPress={onDismiss} disabled={saving}>
-              Đóng
-            </Button>
-          </View>
+  const sheetMaxHeight =
+    keyboardHeight > 0
+      ? Math.max(260, windowHeight - keyboardHeight - insets.top - 16)
+      : windowHeight * 0.88;
 
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <Controller
-              control={control}
-              name="receiptDate"
-              render={({ field: { value, onChange } }) => (
-                <DatePickerField
-                  label="Ngày nhập *"
-                  value={value}
-                  onChange={onChange}
-                  errorText={errors.receiptDate?.message}
-                />
-              )}
-            />
+  const sheetContent = (
+    <View
+      style={[
+        styles.backdrop,
+        Platform.OS === 'android' && keyboardHeight > 0
+          ? { paddingBottom: keyboardHeight }
+          : null,
+      ]}
+    >
+      <View
+        style={[
+          styles.sheet,
+          {
+            backgroundColor: tokens.surface,
+            maxHeight: sheetMaxHeight,
+            paddingBottom: Math.max(20, keyboardHeight > 0 ? 12 : insets.bottom + 12),
+          },
+        ]}
+      >
+        <View style={styles.header}>
+          <Text style={[styles.title, { color: tokens.text }]}>
+            {editingReceipt ? 'Chỉnh sửa giao dịch nhập' : '+ Nhập nguyên liệu'}
+          </Text>
+          <Button onPress={onDismiss} disabled={saving}>
+            Đóng
+          </Button>
+        </View>
 
-            <Text style={[styles.sectionLabel, { color: tokens.textSecondary }]}>
-              Chọn nguyên liệu trong phiếu *
-            </Text>
-            <Controller
-              control={control}
-              name="ingredientId"
-              render={({ field: { value, onChange } }) => (
-                <View style={styles.chipWrap}>
-                  {items.map((item) => {
-                    const active = value === item.ingredientId;
-                    return (
-                      <TouchableOpacity
-                        key={item.id}
-                        activeOpacity={0.75}
-                        onPress={() => onChange(item.ingredientId)}
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          showsVerticalScrollIndicator={false}
+        >
+          <Controller
+            control={control}
+            name="receiptDate"
+            render={({ field: { value, onChange } }) => (
+              <DatePickerField
+                label="Ngày nhập *"
+                value={value}
+                onChange={onChange}
+                errorText={errors.receiptDate?.message}
+              />
+            )}
+          />
+
+          <Text style={[styles.sectionLabel, { color: tokens.textSecondary }]}>
+            Chọn nguyên liệu trong phiếu *
+          </Text>
+          <Controller
+            control={control}
+            name="ingredientId"
+            render={({ field: { value, onChange } }) => (
+              <View style={styles.chipWrap}>
+                {items.map((item) => {
+                  const active = value === item.ingredientId;
+                  return (
+                    <TouchableOpacity
+                      key={item.id}
+                      activeOpacity={0.75}
+                      onPress={() => onChange(item.ingredientId)}
+                      style={[
+                        styles.chip,
+                        {
+                          backgroundColor: active ? tokens.primary : tokens.surfaceMuted,
+                          borderColor: active ? tokens.primary : tokens.border,
+                        },
+                      ]}
+                    >
+                      <Text
                         style={[
-                          styles.chip,
-                          {
-                            backgroundColor: active ? tokens.primary : tokens.surfaceMuted,
-                            borderColor: active ? tokens.primary : tokens.border,
-                          },
+                          styles.chipText,
+                          { color: active ? tokens.onPrimary : tokens.text },
                         ]}
                       >
-                        <Text
-                          style={[
-                            styles.chipText,
-                            { color: active ? tokens.onPrimary : tokens.text },
-                          ]}
-                        >
-                          {item.ingredientNameSnapshot} ({item.unitSnapshot})
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              )}
-            />
-            {errors.ingredientId ? (
-              <HelperText type="error">{errors.ingredientId.message}</HelperText>
-            ) : null}
+                        {item.ingredientNameSnapshot} ({item.unitSnapshot})
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
+          />
+          {errors.ingredientId ? (
+            <HelperText type="error">{errors.ingredientId.message}</HelperText>
+          ) : null}
 
-            <Controller
-              control={control}
-              name="quantity"
-              render={({ field: { value, onChange, onBlur } }) => {
-                const selectedItem = items.find(
-                  (i) => i.ingredientId === selectedIngredientId
-                );
-                return (
-                  <View style={styles.inputWrap}>
-                    <TextInput
-                      mode="outlined"
-                      label={`Số lượng nhập (${selectedItem?.unitSnapshot ?? 'Kg'}) *`}
-                      value={typeof value === 'number' ? String(value) : value}
-                      onChangeText={onChange}
-                      onBlur={onBlur}
-                      keyboardType="decimal-pad"
-                      placeholder="Ví dụ: 500 hoặc 125.5"
-                      error={Boolean(errors.quantity)}
-                    />
-                    {errors.quantity ? (
-                      <HelperText type="error">{errors.quantity.message}</HelperText>
-                    ) : null}
-                  </View>
-                );
-              }}
-            />
-
-            <Controller
-              control={control}
-              name="notes"
-              render={({ field: { value, onChange, onBlur } }) => (
+          <Controller
+            control={control}
+            name="quantity"
+            render={({ field: { value, onChange, onBlur } }) => {
+              const selectedItem = items.find(
+                (i) => i.ingredientId === selectedIngredientId
+              );
+              return (
                 <View style={styles.inputWrap}>
-                  <TextInput
-                    mode="outlined"
-                    label="Ghi chú giao dịch"
-                    value={value ?? ''}
-                    onChangeText={onChange}
+                  <QuantityInput
+                    label={`Số lượng nhập (${selectedItem?.unitSnapshot ?? 'Kg'}) *`}
+                    value={value}
+                    onChangeQuantity={onChange}
                     onBlur={onBlur}
-                    placeholder="Số xe, nhà cung cấp, chất lượng..."
-                    multiline
-                    numberOfLines={2}
-                    error={Boolean(errors.notes)}
+                    placeholder="Ví dụ: 1.300 hoặc 250,5"
+                    error={Boolean(errors.quantity)}
                   />
-                  {errors.notes ? (
-                    <HelperText type="error">{errors.notes.message}</HelperText>
+                  {errors.quantity ? (
+                    <HelperText type="error">{errors.quantity.message}</HelperText>
                   ) : null}
                 </View>
-              )}
-            />
+              );
+            }}
+          />
 
-            {serverError ? (
-              <Text style={[styles.serverError, { color: tokens.shortage }]}>
-                {serverError}
-              </Text>
-            ) : null}
+          <Controller
+            control={control}
+            name="notes"
+            render={({ field: { value, onChange, onBlur } }) => (
+              <View style={styles.inputWrap}>
+                <TextInput
+                  mode="outlined"
+                  label="Ghi chú giao dịch"
+                  value={value ?? ''}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  placeholder="Số xe, nhà cung cấp, chất lượng..."
+                  multiline
+                  numberOfLines={2}
+                  error={Boolean(errors.notes)}
+                />
+                {errors.notes ? (
+                  <HelperText type="error">{errors.notes.message}</HelperText>
+                ) : null}
+              </View>
+            )}
+          />
 
-            <View style={styles.footer}>
-              <Button
-                mode="contained"
-                onPress={() => void handleSubmit(handleValidSubmit)()}
-                loading={saving}
-                disabled={saving}
-                contentStyle={styles.saveBtnContent}
-              >
-                {editingReceipt ? 'Lưu thay đổi' : 'Lưu giao dịch nhập'}
-              </Button>
-            </View>
-          </ScrollView>
-        </View>
+          {serverError ? (
+            <Text style={[styles.serverError, { color: tokens.shortage }]}>
+              {serverError}
+            </Text>
+          ) : null}
+
+          <View style={styles.footer}>
+            <Button
+              mode="contained"
+              onPress={() => void handleSubmit(handleValidSubmit)()}
+              loading={saving}
+              disabled={saving}
+              contentStyle={styles.saveBtnContent}
+            >
+              {editingReceipt ? 'Lưu thay đổi' : 'Lưu giao dịch nhập'}
+            </Button>
+          </View>
+        </ScrollView>
       </View>
+    </View>
+  );
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onDismiss}>
+      {Platform.OS === 'ios' ? (
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+          {sheetContent}
+        </KeyboardAvoidingView>
+      ) : (
+        sheetContent
+      )}
     </Modal>
   );
 }
@@ -236,7 +279,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 20,
-    maxHeight: '88%',
   },
   header: {
     flexDirection: 'row',
@@ -278,7 +320,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     marginTop: 8,
-    marginBottom: 12,
+    marginBottom: 8,
   },
   saveBtnContent: {
     height: 48,

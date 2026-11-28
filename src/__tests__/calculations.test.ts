@@ -20,7 +20,13 @@ import {
   getPeriodDateRange,
   toHoChiMinhDateKey,
 } from '@/utils/date';
-import { formatKg, parseDecimalInput, roundQuantity } from '@/utils/number';
+import {
+  formatKg,
+  formatLiveQuantityInput,
+  formatQuantityForInput,
+  parseDecimalInput,
+  roundQuantity,
+} from '@/utils/number';
 
 const makeReceipt = (
   overrides: Partial<Receipt> & Pick<Receipt, 'id' | 'ingredientId' | 'receiptDate' | 'quantity'>
@@ -213,12 +219,26 @@ describe('Domain Calculations & Business Logic', () => {
     expect(janRange).toEqual({ startDate: '2025-12-01', endDate: '2025-12-31' });
   });
 
-  it('parses decimal quantities with dot/comma and validates Zod schemas', () => {
+  it('parses decimal quantities, auto-formats thousand separators, and validates Zod schemas', () => {
     expect(parseDecimalInput('125,5')).toBe(125.5);
     expect(parseDecimalInput('100.25')).toBe(100.25);
+    expect(parseDecimalInput('1.300')).toBe(1300);
+    expect(parseDecimalInput('1.300,5')).toBe(1300.5);
+    expect(parseDecimalInput('1.000.000')).toBe(1000000);
     expect(parseDecimalInput('abc')).toBeNull();
     expect(roundQuantity(10.12349)).toBe(10.123);
     expect(formatKg(1300)).toBe('1.300');
+
+    // Live input formatting with thousand separators
+    expect(formatLiveQuantityInput('1300', '130')).toBe('1.300');
+    expect(formatLiveQuantityInput('1.3005', '1.300')).toBe('13.005');
+    expect(formatLiveQuantityInput('1.30', '1.300')).toBe('130'); // backspace last digit
+    expect(formatLiveQuantityInput('1.300,', '1.300')).toBe('1.300,');
+    expect(formatLiveQuantityInput('1.300,5', '1.300,')).toBe('1.300,5');
+    expect(formatLiveQuantityInput('1.300.', '1.300')).toBe('1.300,'); // dot decimal key fallback
+    expect(formatLiveQuantityInput('1300.5', '')).toBe('1.300,5'); // pasted decimal
+    expect(formatQuantityForInput(1300)).toBe('1.300');
+    expect(formatQuantityForInput(1250.5)).toBe('1.250,5');
 
     expect(() => ingredientFormSchema.parse({ name: '   ', unit: 'Kg' })).toThrow();
     expect(() =>

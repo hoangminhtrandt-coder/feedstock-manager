@@ -78,6 +78,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...config.android,
       package: process.env.EXPO_PUBLIC_ANDROID_PACKAGE ?? 'com.feedstockmanager.app',
       ...(hasAndroidGoogleFile ? { googleServicesFile: GOOGLE_SERVICES_JSON } : {}),
+      softwareKeyboardLayoutMode: 'resize',
       adaptiveIcon: {
         backgroundColor: '#14532D',
         foregroundImage: './assets/images/android-icon-foreground.png',

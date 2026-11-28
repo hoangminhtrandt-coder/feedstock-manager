@@ -13,7 +13,9 @@ import {
 } from 'react-native';
 import { Button, HelperText, IconButton, Snackbar, TextInput } from 'react-native-paper';
 import { DatePickerField } from '@/components/common/DatePickerField';
+import { KeyboardSafeView } from '@/components/common/KeyboardSafeView';
 import { LoadingState } from '@/components/common/LoadingState';
+import { QuantityInput } from '@/components/common/QuantityInput';
 import { useAuthSession } from '@/features/authentication/AuthContext';
 import {
   createProposal,
@@ -28,6 +30,7 @@ import {
 } from '@/schemas';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { generateProposalCode, getTodayDateKey } from '@/utils/date';
+import { formatQuantityForInput } from '@/utils/number';
 
 export default function CreateOrEditProposalScreen() {
   const { editId } = useLocalSearchParams<{ editId?: string }>();
@@ -69,7 +72,6 @@ export default function CreateOrEditProposalScreen() {
     name: 'items',
   });
 
-  const watchedItems = watch('items');
   const startDateValue = watch('startDate');
 
   useEffect(() => {
@@ -93,7 +95,7 @@ export default function CreateOrEditProposalScreen() {
               ingredientId: item.ingredientId,
               ingredientNameSnapshot: item.ingredientNameSnapshot,
               unitSnapshot: item.unitSnapshot,
-              proposedQuantity: String(item.proposedQuantity),
+              proposedQuantity: formatQuantityForInput(item.proposedQuantity),
               notes: item.notes,
             })),
           });
@@ -108,8 +110,8 @@ export default function CreateOrEditProposalScreen() {
   }, [editId, user, reset]);
 
   const selectedIds = useMemo(
-    () => new Set(watchedItems.map((i) => i.ingredientId)),
-    [watchedItems]
+    () => new Set(fields.map((i) => i.ingredientId)),
+    [fields]
   );
 
   const availableToAdd = useMemo(
@@ -131,7 +133,6 @@ export default function CreateOrEditProposalScreen() {
       router.replace(`/proposals/${saved.id}`);
     } catch (err) {
       setSnackError(err instanceof Error ? err.message : 'Không thể lưu phiếu đề xuất');
-    } finally {
       setSaving(false);
     }
   };
@@ -141,7 +142,7 @@ export default function CreateOrEditProposalScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: tokens.background }}>
+    <KeyboardSafeView style={{ backgroundColor: tokens.background }}>
       <Stack.Screen
         options={{ title: isEditing ? 'Chỉnh sửa phiếu đề xuất' : 'Tạo phiếu đề xuất mới' }}
       />
@@ -149,6 +150,8 @@ export default function CreateOrEditProposalScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        showsVerticalScrollIndicator={false}
       >
         <View
           style={[
@@ -353,15 +356,13 @@ export default function CreateOrEditProposalScreen() {
                   name={`items.${index}.proposedQuantity`}
                   render={({ field: { value, onChange, onBlur } }) => (
                     <View style={styles.field}>
-                      <TextInput
-                        mode="outlined"
+                      <QuantityInput
                         dense
                         label={`Số lượng đề xuất (${fieldItem.unitSnapshot}) *`}
-                        value={typeof value === 'number' ? String(value) : value}
-                        onChangeText={onChange}
+                        value={value}
+                        onChangeQuantity={onChange}
                         onBlur={onBlur}
-                        keyboardType="decimal-pad"
-                        placeholder="Ví dụ: 1300 hoặc 250.5"
+                        placeholder="Ví dụ: 1.300 hoặc 250,5"
                         error={Boolean(errors.items?.[index]?.proposedQuantity)}
                       />
                       {errors.items?.[index]?.proposedQuantity ? (
@@ -487,14 +488,14 @@ export default function CreateOrEditProposalScreen() {
       <Snackbar visible={Boolean(snackError)} onDismiss={() => setSnackError(null)} duration={3200}>
         {snackError}
       </Snackbar>
-    </View>
+    </KeyboardSafeView>
   );
 }
 
 const styles = StyleSheet.create({
   content: {
     padding: 16,
-    paddingBottom: 40,
+    paddingBottom: 48,
     gap: 14,
   },
   card: {

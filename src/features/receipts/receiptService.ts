@@ -51,7 +51,7 @@ export async function recordReceipt(
     createdByName,
   });
 
-  void syncCoordinator.flushQueue();
+  syncCoordinator.scheduleFlush(250);
   return created;
 }
 
@@ -83,11 +83,11 @@ export async function editReceipt(
     notes: parsed.notes,
   });
 
-  void syncCoordinator.flushQueue();
+  syncCoordinator.scheduleFlush(250);
   return updated;
 }
 
 export async function removeReceipt(uid: string, receiptId: string): Promise<void> {
   await deleteReceiptLocal(uid, receiptId);
-  void syncCoordinator.flushQueue();
+  syncCoordinator.scheduleFlush(250);
 }

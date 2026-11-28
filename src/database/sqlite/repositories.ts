@@ -885,11 +885,20 @@ export async function createProposalLocal(
     });
   });
 
-  const detail = await getProposalDetailLocal(ownerUid, proposalId, db);
-  if (!detail) {
-    throw new Error('Không thể đọc lại phiếu sau khi lưu');
-  }
-  return detail;
+  const totalProposed = roundQuantity(
+    items.reduce((acc, item) => acc + item.proposedQuantity, 0)
+  );
+
+  return {
+    ...proposal,
+    items,
+    receipts: [],
+    computedStatus: 'in_progress',
+    totalProposed,
+    totalReceived: 0,
+    totalShortage: totalProposed,
+    totalSurplus: 0,
+  };
 }
 
 export async function updateProposalLocal(
@@ -1428,22 +1437,37 @@ export async function retryFailedSyncItemsLocal(
 
 /**
  * Merges remote Firestore ingredients into SQLite without clobbering unsynced local mutations.
+ * Returns true if any row was inserted or updated.
  */
 export async function mergeRemoteIngredientsLocal(
   ownerUid: string,
   remoteIngredients: Ingredient[],
   dbOverride?: SQLiteDatabase
-): Promise<void> {
+): Promise<boolean> {
   const db = dbOverride ?? (await getDatabase());
+  let didChange = false;
   await db.withExclusiveTransactionAsync(async (txn) => {
     for (const remote of remoteIngredients) {
       if (remote.ownerUid !== ownerUid) continue;
-      const local = await txn.getFirstAsync<{ sync_status: SyncStatus; updated_at: string }>(
-        'SELECT sync_status, updated_at FROM ingredients WHERE id = ? AND owner_uid = ?',
+      const local = await txn.getFirstAsync<{
+        sync_status: SyncStatus;
+        updated_at: string;
+        version: number;
+        is_deleted: number;
+      }>(
+        'SELECT sync_status, updated_at, version, is_deleted FROM ingredients WHERE id = ? AND owner_uid = ?',
         [remote.id, ownerUid]
       );
       if (local && local.sync_status !== 'synced') {
-        // Preserve un-synced local edits until queue flushes & resolves conflicts
+        continue;
+      }
+      if (
+        local &&
+        local.sync_status === 'synced' &&
+        local.version === remote.version &&
+        local.updated_at === remote.updatedAt &&
+        (local.is_deleted === 1) === Boolean(remote.isDeleted)
+      ) {
         continue;
       }
       await txn.runAsync(
@@ -1469,28 +1493,54 @@ export async function mergeRemoteIngredientsLocal(
           remote.version,
         ]
       );
+      didChange = true;
     }
   });
+  return didChange;
 }
 
 /**
  * Merges remote Firestore proposal + items into SQLite without clobbering pending local edits.
+ * Returns true if any proposal/item changed.
  */
 export async function mergeRemoteProposalsLocal(
   ownerUid: string,
   remoteProposals: Array<{ proposal: Proposal; items: ProposalItem[] }>,
   dbOverride?: SQLiteDatabase
-): Promise<void> {
+): Promise<boolean> {
   const db = dbOverride ?? (await getDatabase());
+  let didChange = false;
   await db.withExclusiveTransactionAsync(async (txn) => {
     for (const { proposal, items } of remoteProposals) {
       if (proposal.ownerUid !== ownerUid) continue;
-      const local = await txn.getFirstAsync<{ sync_status: SyncStatus }>(
-        'SELECT sync_status FROM proposals WHERE id = ? AND owner_uid = ?',
+      const local = await txn.getFirstAsync<{
+        sync_status: SyncStatus;
+        updated_at: string;
+        version: number;
+        status: ProposalStatus;
+        is_deleted: number;
+      }>(
+        'SELECT sync_status, updated_at, version, status, is_deleted FROM proposals WHERE id = ? AND owner_uid = ?',
         [proposal.id, ownerUid]
       );
       if (local && local.sync_status !== 'synced') {
         continue;
+      }
+      if (
+        local &&
+        local.sync_status === 'synced' &&
+        local.version === proposal.version &&
+        local.updated_at === proposal.updatedAt &&
+        local.status === proposal.status &&
+        (local.is_deleted === 1) === Boolean(proposal.isDeleted)
+      ) {
+        const localItemCount = await txn.getFirstAsync<{ cnt: number }>(
+          'SELECT COUNT(*) as cnt FROM proposal_items WHERE proposal_id = ? AND owner_uid = ?',
+          [proposal.id, ownerUid]
+        );
+        if ((localItemCount?.cnt ?? 0) === items.length) {
+          continue;
+        }
       }
 
       await txn.runAsync(
@@ -1556,20 +1606,24 @@ export async function mergeRemoteProposalsLocal(
         );
       }
       await recomputeAndPersistProposalStatus(txn, ownerUid, proposal.id);
+      didChange = true;
     }
   });
+  return didChange;
 }
 
 /**
  * Merges remote Firestore receipts into SQLite without clobbering pending local edits.
+ * Returns true if any receipt was inserted or updated.
  */
 export async function mergeRemoteReceiptsLocal(
   ownerUid: string,
   proposalId: string,
   remoteReceipts: Receipt[],
   dbOverride?: SQLiteDatabase
-): Promise<void> {
+): Promise<boolean> {
   const db = dbOverride ?? (await getDatabase());
+  let didChange = false;
   await db.withExclusiveTransactionAsync(async (txn) => {
     const proposalExists = await txn.getFirstAsync<{ id: string }>(
       'SELECT id FROM proposals WHERE id = ? AND owner_uid = ?',
@@ -1579,11 +1633,25 @@ export async function mergeRemoteReceiptsLocal(
 
     for (const r of remoteReceipts) {
       if (r.ownerUid !== ownerUid) continue;
-      const local = await txn.getFirstAsync<{ sync_status: SyncStatus }>(
-        'SELECT sync_status FROM receipts WHERE id = ? AND owner_uid = ?',
+      const local = await txn.getFirstAsync<{
+        sync_status: SyncStatus;
+        updated_at: string;
+        version: number;
+        is_deleted: number;
+      }>(
+        'SELECT sync_status, updated_at, version, is_deleted FROM receipts WHERE id = ? AND owner_uid = ?',
         [r.id, ownerUid]
       );
       if (local && local.sync_status !== 'synced') {
+        continue;
+      }
+      if (
+        local &&
+        local.sync_status === 'synced' &&
+        local.version === r.version &&
+        local.updated_at === r.updatedAt &&
+        (local.is_deleted === 1) === Boolean(r.isDeleted)
+      ) {
         continue;
       }
 
@@ -1627,8 +1695,12 @@ export async function mergeRemoteReceiptsLocal(
           r.version,
         ]
       );
+      didChange = true;
     }
 
-    await recomputeAndPersistProposalStatus(txn, ownerUid, proposalId);
+    if (didChange) {
+      await recomputeAndPersistProposalStatus(txn, ownerUid, proposalId);
+    }
   });
+  return didChange;
 }

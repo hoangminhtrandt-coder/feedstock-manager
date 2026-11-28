@@ -28,6 +28,7 @@ class SyncCoordinator {
   private listeners = new Set<SyncListener>();
   private networkSub: { remove: () => void } | null = null;
   private inflightFlush: Promise<SyncStatusSnapshot> | null = null;
+  private scheduledTimer: ReturnType<typeof setTimeout> | null = null;
 
   public subscribe(listener: SyncListener): () => void {
     this.listeners.add(listener);
@@ -66,11 +67,28 @@ class SyncCoordinator {
     this.activeUid = null;
     this.isSyncing = false;
     this.lastError = null;
+    if (this.scheduledTimer) {
+      clearTimeout(this.scheduledTimer);
+      this.scheduledTimer = null;
+    }
     if (this.networkSub) {
       this.networkSub.remove();
       this.networkSub = null;
     }
     void this.emitStatus();
+  }
+
+  public scheduleFlush(delayMs = 300): void {
+    if (!this.activeUid) return;
+    if (this.scheduledTimer) {
+      clearTimeout(this.scheduledTimer);
+    }
+    this.scheduledTimer = setTimeout(() => {
+      this.scheduledTimer = null;
+      if (this.activeUid) {
+        void this.flushQueue({ retryFailed: false });
+      }
+    }, delayMs);
   }
 
   public async getSnapshot(): Promise<SyncStatusSnapshot> {

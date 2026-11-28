@@ -445,14 +445,20 @@ export function subscribeToUserWorkspace(
     ingredientsColRef(uid),
     async (snapshot) => {
       try {
-        const list = snapshot.docs.map((d) => ({
+        const changedDocs = snapshot
+          .docChanges()
+          .filter((c) => c.type !== 'removed')
+          .map((c) => c.doc);
+        if (changedDocs.length === 0) return;
+
+        const list = changedDocs.map((d) => ({
           ...(d.data() as Ingredient),
           id: d.id,
           ownerUid: uid,
           syncStatus: 'synced' as const,
         }));
-        if (list.length > 0) {
-          await mergeRemoteIngredientsLocal(uid, list);
+        const didChange = await mergeRemoteIngredientsLocal(uid, list);
+        if (didChange) {
           onRemoteMerged();
         }
       } catch (err) {
@@ -466,36 +472,51 @@ export function subscribeToUserWorkspace(
     proposalsColRef(uid),
     async (snapshot) => {
       try {
-        const activeIds = new Set<string>();
+        const changes = snapshot.docChanges();
+        if (changes.length === 0) return;
+
         const mergedBundle: Array<{ proposal: Proposal; items: ProposalItem[] }> = [];
+        let anyChanged = false;
 
-        for (const docSnap of snapshot.docs) {
-          const proposalId = docSnap.id;
-          activeIds.add(proposalId);
-          const pData = docSnap.data() as Proposal;
-          const itemsSnap = await getDocs(proposalItemsColRef(uid, proposalId));
-          const items = itemsSnap.docs.map((it) => ({
-            ...(it.data() as ProposalItem),
-            id: it.id,
-            proposalId,
-            ownerUid: uid,
-          }));
+        for (const change of changes) {
+          const proposalId = change.doc.id;
+          if (change.type === 'removed') {
+            const existingSubs = proposalSubUnsubs.get(proposalId);
+            if (existingSubs) {
+              existingSubs.items();
+              existingSubs.receipts();
+              proposalSubUnsubs.delete(proposalId);
+            }
+            continue;
+          }
 
-          mergedBundle.push({
-            proposal: {
-              ...pData,
-              id: proposalId,
+          const pData = change.doc.data() as Proposal;
+          const isNewListener = !proposalSubUnsubs.has(proposalId);
+
+          if (isNewListener) {
+            const itemsSnap = await getDocs(proposalItemsColRef(uid, proposalId));
+            const items = itemsSnap.docs.map((it) => ({
+              ...(it.data() as ProposalItem),
+              id: it.id,
+              proposalId,
               ownerUid: uid,
-              syncStatus: 'synced',
-            },
-            items,
-          });
+            }));
 
-          if (!proposalSubUnsubs.has(proposalId)) {
+            mergedBundle.push({
+              proposal: {
+                ...pData,
+                id: proposalId,
+                ownerUid: uid,
+                syncStatus: 'synced',
+              },
+              items,
+            });
+
             const unsubItems = onSnapshot(
               proposalItemsColRef(uid, proposalId),
               async (iSnap) => {
                 try {
+                  if (iSnap.docChanges().length === 0) return;
                   const latestProposalSnap = await getDoc(proposalDocRef(uid, proposalId));
                   if (!latestProposalSnap.exists()) return;
                   const latestProposal = {
@@ -510,10 +531,12 @@ export function subscribeToUserWorkspace(
                     proposalId,
                     ownerUid: uid,
                   }));
-                  await mergeRemoteProposalsLocal(uid, [
+                  const changed = await mergeRemoteProposalsLocal(uid, [
                     { proposal: latestProposal, items: latestItems },
                   ]);
-                  onRemoteMerged();
+                  if (changed) {
+                    onRemoteMerged();
+                  }
                 } catch (err) {
                   onSyncError?.(err instanceof Error ? err : new Error(String(err)));
                 }
@@ -525,15 +548,21 @@ export function subscribeToUserWorkspace(
               proposalReceiptsColRef(uid, proposalId),
               async (rSnap) => {
                 try {
-                  const receipts = rSnap.docs.map((rd) => ({
-                    ...(rd.data() as Receipt),
-                    id: rd.id,
-                    proposalId,
-                    ownerUid: uid,
-                    syncStatus: 'synced' as const,
-                  }));
-                  await mergeRemoteReceiptsLocal(uid, proposalId, receipts);
-                  onRemoteMerged();
+                  const rChanged = rSnap
+                    .docChanges()
+                    .filter((c) => c.type !== 'removed')
+                    .map((c) => ({
+                      ...(c.doc.data() as Receipt),
+                      id: c.doc.id,
+                      proposalId,
+                      ownerUid: uid,
+                      syncStatus: 'synced' as const,
+                    }));
+                  if (rChanged.length === 0) return;
+                  const changed = await mergeRemoteReceiptsLocal(uid, proposalId, rChanged);
+                  if (changed) {
+                    onRemoteMerged();
+                  }
                 } catch (err) {
                   onSyncError?.(err instanceof Error ? err : new Error(String(err)));
                 }
@@ -542,33 +571,34 @@ export function subscribeToUserWorkspace(
             );
 
             proposalSubUnsubs.set(proposalId, { items: unsubItems, receipts: unsubReceipts });
-          }
-        }
-
-        // Detach listeners for proposals no longer returned
-        for (const [existingId, subs] of proposalSubUnsubs.entries()) {
-          if (!activeIds.has(existingId)) {
-            subs.items();
-            subs.receipts();
-            proposalSubUnsubs.delete(existingId);
+          } else {
+            // Existing proposal modified remotely; update metadata without re-fetching all receipts
+            const itemsSnap = await getDocs(proposalItemsColRef(uid, proposalId));
+            const items = itemsSnap.docs.map((it) => ({
+              ...(it.data() as ProposalItem),
+              id: it.id,
+              proposalId,
+              ownerUid: uid,
+            }));
+            mergedBundle.push({
+              proposal: {
+                ...pData,
+                id: proposalId,
+                ownerUid: uid,
+                syncStatus: 'synced',
+              },
+              items,
+            });
           }
         }
 
         if (mergedBundle.length > 0) {
-          await mergeRemoteProposalsLocal(uid, mergedBundle);
-          for (const { proposal } of mergedBundle) {
-            const rSnap = await getDocs(proposalReceiptsColRef(uid, proposal.id));
-            const receipts = rSnap.docs.map((rd) => ({
-              ...(rd.data() as Receipt),
-              id: rd.id,
-              proposalId: proposal.id,
-              ownerUid: uid,
-              syncStatus: 'synced' as const,
-            }));
-            if (receipts.length > 0) {
-              await mergeRemoteReceiptsLocal(uid, proposal.id, receipts);
-            }
+          const changed = await mergeRemoteProposalsLocal(uid, mergedBundle);
+          if (changed) {
+            anyChanged = true;
           }
+        }
+        if (anyChanged) {
           onRemoteMerged();
         }
       } catch (err) {

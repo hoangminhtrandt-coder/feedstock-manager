@@ -24,7 +24,7 @@ export async function addIngredient(
 ): Promise<Ingredient> {
   const validated = ingredientFormSchema.parse(input);
   const created = await createIngredientLocal(uid, validated);
-  void syncCoordinator.flushQueue();
+  syncCoordinator.scheduleFlush(250);
   return created;
 }
 
@@ -37,13 +37,13 @@ export async function editIngredient(
     ingredientFormSchema.shape.name.parse(updates.name);
   }
   const updated = await updateIngredientLocal(uid, ingredientId, updates);
-  void syncCoordinator.flushQueue();
+  syncCoordinator.scheduleFlush(250);
   return updated;
 }
 
 export async function removeIngredient(uid: string, ingredientId: string): Promise<void> {
   await deleteIngredientLocal(uid, ingredientId);
-  void syncCoordinator.flushQueue();
+  syncCoordinator.scheduleFlush(250);
 }
 
 export async function checkIngredientUsage(uid: string, ingredientId: string): Promise<boolean> {

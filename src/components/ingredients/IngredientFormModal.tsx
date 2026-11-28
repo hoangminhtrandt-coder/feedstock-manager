@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import React, { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Button, Dialog, HelperText, Portal, TextInput } from 'react-native-paper';
 import { DEFAULT_UNIT } from '@/constants';
+import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import {
   ingredientFormSchema,
   type IngredientFormInput,
@@ -28,6 +29,7 @@ export function IngredientFormModal({
   onDismiss: () => void;
 }) {
   const { tokens } = useAppTheme();
+  const keyboardHeight = useKeyboardHeight();
 
   const {
     control,
@@ -53,7 +55,15 @@ export function IngredientFormModal({
 
   return (
     <Portal>
-      <Dialog visible={visible} onDismiss={onDismiss}>
+      <Dialog
+        visible={visible}
+        onDismiss={onDismiss}
+        style={
+          keyboardHeight > 0
+            ? { marginBottom: Platform.OS === 'ios' ? keyboardHeight * 0.55 : keyboardHeight * 0.45 }
+            : undefined
+        }
+      >
         <Dialog.Title>
           {editingIngredient ? 'Cập nhật nguyên liệu' : 'Thêm nguyên liệu mới'}
         </Dialog.Title>

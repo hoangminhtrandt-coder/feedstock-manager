@@ -138,7 +138,6 @@ export default function ProposalTrackingScreen() {
       setEditingReceipt(null);
       setPreselectedIngredientId(null);
       notifyLocalDataChanged();
-      await loadDetail();
     } catch (err) {
       setReceiptError(err instanceof Error ? err.message : 'Không thể lưu giao dịch nhập');
     } finally {
@@ -418,7 +417,6 @@ export default function ProposalTrackingScreen() {
           await removeReceipt(user.uid, deletingReceipt.id);
           setDeletingReceipt(null);
           notifyLocalDataChanged();
-          await loadDetail();
           setSnackMsg('Đã xóa giao dịch nhập hàng');
         }}
       />

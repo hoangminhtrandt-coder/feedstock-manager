@@ -203,7 +203,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const notifyLocalDataChanged = useCallback(() => {
     bumpRevision();
-    void syncCoordinator.flushQueue({ retryFailed: false });
+    syncCoordinator.scheduleFlush(250);
   }, [bumpRevision]);
 
   const clearAuthError = useCallback(() => {

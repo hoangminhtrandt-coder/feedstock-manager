@@ -52,7 +52,7 @@ export async function createProposal(
     ...parsed,
     createdByName,
   });
-  void syncCoordinator.flushQueue();
+  syncCoordinator.scheduleFlush(250);
   return created;
 }
 
@@ -70,7 +70,7 @@ export async function updateProposal(
 ): Promise<ProposalWithSummary> {
   const parsed = proposalFormSchema.parse(input);
   const updated = await updateProposalLocal(uid, proposalId, parsed);
-  void syncCoordinator.flushQueue();
+  syncCoordinator.scheduleFlush(250);
   return updated;
 }
 
@@ -98,11 +98,11 @@ export async function cloneProposal(
       notes: item.notes,
     })),
   });
-  void syncCoordinator.flushQueue();
+  syncCoordinator.scheduleFlush(250);
   return cloned;
 }
 
 export async function deleteProposal(uid: string, proposalId: string): Promise<void> {
   await deleteProposalLocal(uid, proposalId);
-  void syncCoordinator.flushQueue();
+  syncCoordinator.scheduleFlush(250);
 }

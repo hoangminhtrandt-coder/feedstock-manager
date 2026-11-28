@@ -17,14 +17,14 @@ export function ProposalStatusBadge({ status }: { status: ProposalStatus }) {
       style={[
         styles.badge,
         {
-          backgroundColor: isCompleted ? tokens.sufficientSoft : tokens.infoSoft,
+          backgroundColor: isCompleted ? tokens.badgeSufficientBg : tokens.badgeInfoBg,
         },
       ]}
     >
       <Text
         style={[
           styles.text,
-          { color: isCompleted ? tokens.sufficient : tokens.info },
+          { color: isCompleted ? tokens.badgeSufficientText : tokens.badgeInfoText },
         ]}
       >
         {PROPOSAL_STATUS_LABELS[status]}
@@ -47,20 +47,17 @@ export function IngredientStatusBadge({
 
   switch (status) {
     case 'not_received':
-      bg = tokens.shortageSoft;
-      fg = tokens.shortage;
-      break;
     case 'in_progress':
-      bg = tokens.shortageSoft;
-      fg = tokens.shortage;
+      bg = tokens.badgeShortageBg;
+      fg = tokens.badgeShortageText;
       break;
     case 'sufficient':
-      bg = tokens.sufficientSoft;
-      fg = tokens.sufficient;
+      bg = tokens.badgeSufficientBg;
+      fg = tokens.badgeSufficientText;
       break;
     case 'surplus':
-      bg = tokens.surplusSoft;
-      fg = tokens.surplus;
+      bg = tokens.badgeSurplusBg;
+      fg = tokens.badgeSurplusText;
       break;
   }
 
@@ -78,17 +75,17 @@ export function SyncBadge({ status }: { status: SyncStatus }) {
 
   const bg =
     status === 'synced'
-      ? tokens.sufficientSoft
+      ? tokens.badgeSufficientBg
       : status === 'pending'
-        ? tokens.warningSoft
-        : tokens.shortageSoft;
+        ? tokens.badgeWarningBg
+        : tokens.badgeShortageBg;
 
   const fg =
     status === 'synced'
-      ? tokens.sufficient
+      ? tokens.badgeSufficientText
       : status === 'pending'
-        ? tokens.warning
-        : tokens.shortage;
+        ? tokens.badgeWarningText
+        : tokens.badgeShortageText;
 
   return (
     <View style={[styles.badge, { backgroundColor: bg }]}>

@@ -154,6 +154,9 @@ const styles = StyleSheet.create({
     padding: 20,
     justifyContent: 'center',
     gap: 18,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
   },
   hero: {
     borderRadius: 24,

@@ -59,6 +59,19 @@ export interface SemanticTokens {
   tableStickyBg: string;
   tableRowAltBg: string;
   tableSummaryBg: string;
+  badgeShortageBg: string;
+  badgeShortageBorder: string;
+  badgeShortageText: string;
+  badgeSufficientBg: string;
+  badgeSufficientBorder: string;
+  badgeSufficientText: string;
+  badgeSurplusBg: string;
+  badgeSurplusBorder: string;
+  badgeSurplusText: string;
+  badgeInfoBg: string;
+  badgeInfoText: string;
+  badgeWarningBg: string;
+  badgeWarningText: string;
 }
 
 export const LightTokens: SemanticTokens = {
@@ -87,6 +100,19 @@ export const LightTokens: SemanticTokens = {
   tableStickyBg: '#F8FAFC',
   tableRowAltBg: '#F9FAFB',
   tableSummaryBg: '#ECFDF5',
+  badgeShortageBg: '#FEE2E2',
+  badgeShortageBorder: '#FCA5A5',
+  badgeShortageText: '#B91C1C',
+  badgeSufficientBg: '#DCFCE7',
+  badgeSufficientBorder: '#86EFAC',
+  badgeSufficientText: '#15803D',
+  badgeSurplusBg: '#CCFBF1',
+  badgeSurplusBorder: '#5EEAD4',
+  badgeSurplusText: '#0F766E',
+  badgeInfoBg: '#E0F2FE',
+  badgeInfoText: '#0369A1',
+  badgeWarningBg: '#FEF3C7',
+  badgeWarningText: '#B45309',
 };
 
 export const DarkTokens: SemanticTokens = {
@@ -103,18 +129,31 @@ export const DarkTokens: SemanticTokens = {
   info: '#38BDF8',
   infoSoft: '#0C4A6E',
   shortage: '#F87171',
-  shortageSoft: '#7F1D1D',
+  shortageSoft: '#991B1B',
   sufficient: '#4ADE80',
-  sufficientSoft: '#14532D',
+  sufficientSoft: '#166534',
   surplus: '#2DD4BF',
-  surplusSoft: '#134E4A',
+  surplusSoft: '#115E59',
   warning: '#FBBF24',
-  warningSoft: '#78350F',
+  warningSoft: '#92400E',
   tableHeaderBg: '#064E3B',
   tableHeaderText: '#F8FAFC',
   tableStickyBg: '#1E293B',
   tableRowAltBg: '#162032',
   tableSummaryBg: '#052E16',
+  badgeShortageBg: '#991B1B',
+  badgeShortageBorder: '#F87171',
+  badgeShortageText: '#FFFFFF',
+  badgeSufficientBg: '#166534',
+  badgeSufficientBorder: '#4ADE80',
+  badgeSufficientText: '#FFFFFF',
+  badgeSurplusBg: '#115E59',
+  badgeSurplusBorder: '#2DD4BF',
+  badgeSurplusText: '#FFFFFF',
+  badgeInfoBg: '#075985',
+  badgeInfoText: '#E0F2FE',
+  badgeWarningBg: '#92400E',
+  badgeWarningText: '#FEF3C7',
 };
 
 export const LightPaperTheme: MD3Theme = {

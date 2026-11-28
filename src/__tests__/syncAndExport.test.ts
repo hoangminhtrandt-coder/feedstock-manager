@@ -3,6 +3,7 @@ import { computeStatisticsDataset } from '@/features/statistics/statisticsServic
 import { buildTrackingMatrix } from '@/models/calculations';
 import { buildProposalTrackingWorkbook } from '@/services/export/excelExportService';
 import { buildProposalPdfHtml } from '@/services/export/pdfExportService';
+import { buildProposalReportFilename } from '@/services/export/reportFilename';
 import type { Ingredient, Proposal, ProposalItem, ProposalWithSummary, Receipt } from '@/types';
 
 describe('Excel Export, PDF Export & Statistics Aggregation (Tests 16, 17 & Dashboard)', () => {
@@ -278,5 +279,14 @@ describe('Excel Export, PDF Export & Statistics Aggregation (Tests 16, 17 & Dash
     expect(bapOnly.monthlyReceipts).toEqual([
       { monthKey: '2026-11', label: '11/2026', totalKg: 1300 },
     ]);
+  });
+
+  it('builds Excel and PDF report filenames with proposal title, creation date, and time', () => {
+    expect(
+      buildProposalReportFilename('K2-55 con', '2026-11-28T09:05:30.000Z', 'xlsx')
+    ).toBe('K2-55_con_28-11-2026_16h05.xlsx');
+    expect(
+      buildProposalReportFilename('Đề xuất / Tuần 1', '2026-11-28T17:00:00.000Z', 'pdf')
+    ).toBe('Đề_xuất_-_Tuần_1_29-11-2026_00h00.pdf');
   });
 });

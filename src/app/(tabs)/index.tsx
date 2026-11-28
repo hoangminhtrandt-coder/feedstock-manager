@@ -8,6 +8,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { Button } from 'react-native-paper';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -29,6 +30,9 @@ export default function HomeDashboardScreen() {
   const router = useRouter();
   const { user, triggerManualSync, notifyLocalDataChanged } = useAuthSession();
   const { tokens } = useAppTheme();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
+  const kpiCardWidth = isLandscape ? '23.8%' : '48.5%';
   const { proposals, loading: loadingProposals, reload: reloadProposals } = useProposals();
   const { ingredients, loading: loadingIngredients, reload: reloadIngredients } = useIngredients();
   const [refreshing, setRefreshing] = useState(false);
@@ -98,6 +102,7 @@ export default function HomeDashboardScreen() {
           icon="file-document-outline"
           color={tokens.primary}
           softColor={tokens.primarySoft}
+          cardWidth={kpiCardWidth}
           onPress={() => router.push('/(tabs)/proposals')}
         />
         <KpiCard
@@ -106,6 +111,7 @@ export default function HomeDashboardScreen() {
           icon="truck-delivery-outline"
           color={tokens.info}
           softColor={tokens.infoSoft}
+          cardWidth={kpiCardWidth}
           onPress={() => router.push('/(tabs)/proposals')}
         />
         <KpiCard
@@ -114,6 +120,7 @@ export default function HomeDashboardScreen() {
           icon="check-circle-outline"
           color={tokens.sufficient}
           softColor={tokens.sufficientSoft}
+          cardWidth={kpiCardWidth}
           onPress={() => router.push('/(tabs)/proposals')}
         />
         <KpiCard
@@ -122,6 +129,7 @@ export default function HomeDashboardScreen() {
           icon="sprout-outline"
           color={tokens.surplus}
           softColor={tokens.surplusSoft}
+          cardWidth={kpiCardWidth}
           onPress={() => router.push('/(tabs)/ingredients')}
         />
       </View>
@@ -221,6 +229,7 @@ function KpiCard({
   icon,
   color,
   softColor,
+  cardWidth,
   onPress,
 }: {
   label: string;
@@ -228,6 +237,7 @@ function KpiCard({
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
   color: string;
   softColor: string;
+  cardWidth: `${number}%`;
   onPress: () => void;
 }) {
   const { tokens } = useAppTheme();
@@ -237,7 +247,11 @@ function KpiCard({
       onPress={onPress}
       style={[
         styles.kpiCard,
-        { backgroundColor: tokens.surface, borderColor: tokens.border },
+        {
+          width: cardWidth,
+          backgroundColor: tokens.surface,
+          borderColor: tokens.border,
+        },
       ]}
     >
       <View style={[styles.kpiIcon, { backgroundColor: softColor }]}>

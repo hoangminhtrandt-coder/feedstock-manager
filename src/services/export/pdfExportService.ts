@@ -1,7 +1,9 @@
+import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { PROPOSAL_STATUS_LABELS } from '@/constants';
+import { buildProposalReportFilename } from '@/services/export/reportFilename';
 import type { TrackingMatrix } from '@/types';
 import { formatDateShort, formatDateTimeVN, formatDateVN } from '@/utils/date';
 import { escapeHtml } from '@/utils/html';
@@ -282,14 +284,26 @@ export async function exportProposalToPdf(matrix: TrackingMatrix): Promise<strin
     html,
   });
 
+  const filename = buildProposalReportFilename(
+    matrix.proposal.title,
+    matrix.proposal.createdAt,
+    'pdf'
+  );
+  const sourceFile = new File(uri);
+  const targetFile = new File(Paths.cache, filename);
+  if (targetFile.exists) {
+    targetFile.delete();
+  }
+  await sourceFile.move(targetFile);
+
   const canShare = await Sharing.isAvailableAsync();
   if (canShare) {
-    await Sharing.shareAsync(uri, {
+    await Sharing.shareAsync(targetFile.uri, {
       mimeType: 'application/pdf',
-      dialogTitle: `Chia sẻ PDF ${matrix.proposal.code}`,
+      dialogTitle: `Chia sẻ ${filename}`,
       UTI: 'com.adobe.pdf',
     });
   }
 
-  return uri;
+  return targetFile.uri;
 }

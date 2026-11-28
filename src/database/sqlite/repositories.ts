@@ -18,6 +18,7 @@ import type {
 import { getCurrentIsoTimestamp } from '@/utils/date';
 import { generateId } from '@/utils/id';
 import { roundQuantity } from '@/utils/number';
+import { getDefaultIngredientId, normalizeIngredientName } from '@/utils/text';
 
 // ---------------------------------------------------------------------------
 // Row Mappers
@@ -368,6 +369,100 @@ export async function getUserProfileLocal(
 // Ingredients Repository
 // ---------------------------------------------------------------------------
 
+const seedLocks = new Map<string, Promise<Ingredient[]>>();
+
+async function deduplicateIngredientsInTxn(
+  txn: SQLiteDatabase,
+  ownerUid: string
+): Promise<boolean> {
+  const rows = await txn.getAllAsync<IngredientRow>(
+    'SELECT * FROM ingredients WHERE owner_uid = ? AND is_deleted = 0 ORDER BY created_at ASC, id ASC',
+    [ownerUid]
+  );
+
+  const grouped = new Map<string, IngredientRow[]>();
+  for (const row of rows) {
+    const key = normalizeIngredientName(row.name);
+    const list = grouped.get(key) ?? [];
+    list.push(row);
+    grouped.set(key, list);
+  }
+
+  let removedAny = false;
+  const now = getCurrentIsoTimestamp();
+
+  for (const group of grouped.values()) {
+    if (group.length <= 1) continue;
+
+    // Prefer keeping the row that is already referenced in proposals/receipts or synced
+    let keeper = group[0];
+    let keeperScore = -1;
+    for (const candidate of group) {
+      const refCountRow = await txn.getFirstAsync<{ cnt: number }>(
+        `SELECT (
+           (SELECT COUNT(*) FROM proposal_items WHERE owner_uid = ? AND ingredient_id = ?) +
+           (SELECT COUNT(*) FROM receipts WHERE owner_uid = ? AND ingredient_id = ?)
+         ) as cnt`,
+        [ownerUid, candidate.id, ownerUid, candidate.id]
+      );
+      const refCount = refCountRow?.cnt ?? 0;
+      const score =
+        refCount * 10 +
+        (candidate.sync_status === 'synced' ? 3 : 0) +
+        (candidate.id.includes('_default_') ? 2 : 0) +
+        (candidate.is_active === 1 ? 1 : 0);
+      if (score > keeperScore) {
+        keeperScore = score;
+        keeper = candidate;
+      }
+    }
+
+    for (const dup of group) {
+      if (dup.id === keeper.id) continue;
+
+      // Re-link any historical proposal items & receipts to the canonical keeper ID
+      await txn.runAsync(
+        'UPDATE proposal_items SET ingredient_id = ? WHERE owner_uid = ? AND ingredient_id = ?',
+        [keeper.id, ownerUid, dup.id]
+      );
+      await txn.runAsync(
+        'UPDATE receipts SET ingredient_id = ? WHERE owner_uid = ? AND ingredient_id = ?',
+        [keeper.id, ownerUid, dup.id]
+      );
+
+      const nextVersion = dup.version + 1;
+      await txn.runAsync(
+        `UPDATE ingredients
+         SET is_deleted = 1, is_active = 0, updated_at = ?, sync_status = 'pending', version = ?
+         WHERE id = ? AND owner_uid = ?`,
+        [now, nextVersion, dup.id, ownerUid]
+      );
+      await enqueueSyncOperation(txn, {
+        ownerUid,
+        entityType: 'ingredient',
+        entityId: dup.id,
+        operation: 'DELETE',
+        payload: { id: dup.id, ownerUid, updatedAt: now, version: nextVersion },
+      });
+      removedAny = true;
+    }
+  }
+
+  return removedAny;
+}
+
+export async function deduplicateIngredientsLocal(
+  ownerUid: string,
+  dbOverride?: SQLiteDatabase
+): Promise<boolean> {
+  const db = dbOverride ?? (await getDatabase());
+  let removed = false;
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    removed = await deduplicateIngredientsInTxn(txn, ownerUid);
+  });
+  return removed;
+}
+
 export async function listIngredientsLocal(
   ownerUid: string,
   options?: { activeOnly?: boolean; search?: string },
@@ -380,66 +475,101 @@ export async function listIngredientsLocal(
   if (options?.activeOnly) {
     clauses.push('is_active = 1');
   }
-  if (options?.search && options.search.trim().length > 0) {
-    clauses.push('LOWER(name) LIKE ?');
-    params.push(`%${options.search.trim().toLowerCase()}%`);
-  }
 
   const rows = await db.getAllAsync<IngredientRow>(
     `SELECT * FROM ingredients WHERE ${clauses.join(' AND ')} ORDER BY is_active DESC, name COLLATE NOCASE ASC`,
     params
   );
-  return rows.map(mapIngredient);
+
+  let mapped = rows.map(mapIngredient);
+  if (options?.search && options.search.trim().length > 0) {
+    const queryNorm = normalizeIngredientName(options.search);
+    mapped = mapped.filter((ing) => normalizeIngredientName(ing.name).includes(queryNorm));
+  }
+  return mapped;
 }
 
 export async function seedDefaultIngredientsLocal(
   ownerUid: string,
   dbOverride?: SQLiteDatabase
 ): Promise<Ingredient[]> {
-  const db = dbOverride ?? (await getDatabase());
-  const existing = await db.getFirstAsync<{ cnt: number }>(
-    'SELECT COUNT(*) as cnt FROM ingredients WHERE owner_uid = ?',
-    [ownerUid]
-  );
-
-  if ((existing?.cnt ?? 0) > 0) {
-    return listIngredientsLocal(ownerUid, undefined, db);
+  if (!dbOverride) {
+    const inflight = seedLocks.get(ownerUid);
+    if (inflight) {
+      return inflight;
+    }
   }
 
-  const now = getCurrentIsoTimestamp();
-  const created: Ingredient[] = [];
+  const runSeed = async (): Promise<Ingredient[]> => {
+    const db = dbOverride ?? (await getDatabase());
+    const existingRows = await db.getAllAsync<IngredientRow>(
+      'SELECT * FROM ingredients WHERE owner_uid = ?',
+      [ownerUid]
+    );
 
-  await db.withExclusiveTransactionAsync(async (txn) => {
-    for (const name of DEFAULT_INGREDIENTS) {
-      const item: Ingredient = {
-        id: generateId(),
-        ownerUid,
-        name,
-        unit: DEFAULT_UNIT,
-        isActive: true,
-        isDeleted: false,
-        createdAt: now,
-        updatedAt: now,
-        syncStatus: 'pending',
-        version: 1,
-      };
-      await txn.runAsync(
-        `INSERT INTO ingredients (id, owner_uid, name, unit, is_active, is_deleted, created_at, updated_at, sync_status, version)
-         VALUES (?, ?, ?, ?, 1, 0, ?, ?, 'pending', 1)`,
-        [item.id, item.ownerUid, item.name, item.unit, item.createdAt, item.updatedAt]
-      );
-      await enqueueSyncOperation(txn, {
-        ownerUid,
-        entityType: 'ingredient',
-        entityId: item.id,
-        operation: 'UPSERT',
-        payload: item,
-      });
-      created.push(item);
+    const hasActiveNonDeleted = existingRows.some((r) => r.is_deleted === 0);
+    if (existingRows.length > 0 || hasActiveNonDeleted) {
+      await deduplicateIngredientsLocal(ownerUid, db);
+      return listIngredientsLocal(ownerUid, undefined, db);
     }
-  });
 
-  return created;
+    const now = getCurrentIsoTimestamp();
+    const created: Ingredient[] = [];
+
+    await db.withExclusiveTransactionAsync(async (txn) => {
+      const currentRows = await txn.getAllAsync<IngredientRow>(
+        'SELECT * FROM ingredients WHERE owner_uid = ? AND is_deleted = 0',
+        [ownerUid]
+      );
+      const existingNames = new Set(
+        currentRows.map((r) => normalizeIngredientName(r.name))
+      );
+
+      for (const name of DEFAULT_INGREDIENTS) {
+        if (existingNames.has(normalizeIngredientName(name))) {
+          continue;
+        }
+        const item: Ingredient = {
+          id: getDefaultIngredientId(ownerUid, name),
+          ownerUid,
+          name,
+          unit: DEFAULT_UNIT,
+          isActive: true,
+          isDeleted: false,
+          createdAt: now,
+          updatedAt: now,
+          syncStatus: 'pending',
+          version: 1,
+        };
+        await txn.runAsync(
+          `INSERT OR IGNORE INTO ingredients (id, owner_uid, name, unit, is_active, is_deleted, created_at, updated_at, sync_status, version)
+           VALUES (?, ?, ?, ?, 1, 0, ?, ?, 'pending', 1)`,
+          [item.id, item.ownerUid, item.name, item.unit, item.createdAt, item.updatedAt]
+        );
+        await enqueueSyncOperation(txn, {
+          ownerUid,
+          entityType: 'ingredient',
+          entityId: item.id,
+          operation: 'UPSERT',
+          payload: item,
+        });
+        existingNames.add(normalizeIngredientName(name));
+        created.push(item);
+      }
+    });
+
+    return created.length > 0 ? created : listIngredientsLocal(ownerUid, undefined, db);
+  };
+
+  if (dbOverride) {
+    return runSeed();
+  }
+
+  const promise = runSeed().finally(() => {
+    seedLocks.delete(ownerUid);
+  });
+  seedLocks.set(ownerUid, promise);
+  return promise;
 }
 
 export async function createIngredientLocal(
@@ -448,13 +578,18 @@ export async function createIngredientLocal(
   dbOverride?: SQLiteDatabase
 ): Promise<Ingredient> {
   const db = dbOverride ?? (await getDatabase());
-  const trimmedName = input.name.trim();
-  const duplicate = await db.getFirstAsync<{ id: string }>(
-    'SELECT id FROM ingredients WHERE owner_uid = ? AND is_deleted = 0 AND LOWER(name) = LOWER(?)',
-    [ownerUid, trimmedName]
+  const trimmedName = input.name.normalize('NFC').replace(/\s+/g, ' ').trim();
+  const normalizedTarget = normalizeIngredientName(trimmedName);
+
+  const existingRows = await db.getAllAsync<{ id: string; name: string }>(
+    'SELECT id, name FROM ingredients WHERE owner_uid = ? AND is_deleted = 0',
+    [ownerUid]
+  );
+  const duplicate = existingRows.find(
+    (row) => normalizeIngredientName(row.name) === normalizedTarget
   );
   if (duplicate) {
-    throw new Error(`Nguyên liệu "${trimmedName}" đã tồn tại trong danh mục`);
+    throw new Error(`Nguyên liệu "${duplicate.name}" đã tồn tại trong danh mục`);
   }
 
   const now = getCurrentIsoTimestamp();
@@ -504,17 +639,24 @@ export async function updateIngredientLocal(
     throw new Error('Không tìm thấy nguyên liệu');
   }
 
-  const nextName = updates.name !== undefined ? updates.name.trim() : currentRow.name;
+  const nextName =
+    updates.name !== undefined
+      ? updates.name.normalize('NFC').replace(/\s+/g, ' ').trim()
+      : currentRow.name;
   if (!nextName) {
     throw new Error('Tên nguyên liệu không được để trống');
   }
 
-  const duplicate = await db.getFirstAsync<{ id: string }>(
-    'SELECT id FROM ingredients WHERE owner_uid = ? AND is_deleted = 0 AND LOWER(name) = LOWER(?) AND id != ?',
-    [ownerUid, nextName, ingredientId]
+  const normalizedTarget = normalizeIngredientName(nextName);
+  const existingRows = await db.getAllAsync<{ id: string; name: string }>(
+    'SELECT id, name FROM ingredients WHERE owner_uid = ? AND is_deleted = 0 AND id != ?',
+    [ownerUid, ingredientId]
+  );
+  const duplicate = existingRows.find(
+    (row) => normalizeIngredientName(row.name) === normalizedTarget
   );
   if (duplicate) {
-    throw new Error(`Tên nguyên liệu "${nextName}" đã được sử dụng`);
+    throw new Error(`Tên nguyên liệu "${duplicate.name}" đã được sử dụng`);
   }
 
   const now = getCurrentIsoTimestamp();
@@ -1494,6 +1636,9 @@ export async function mergeRemoteIngredientsLocal(
         ]
       );
       didChange = true;
+    }
+    if (didChange) {
+      await deduplicateIngredientsInTxn(txn, ownerUid);
     }
   });
   return didChange;

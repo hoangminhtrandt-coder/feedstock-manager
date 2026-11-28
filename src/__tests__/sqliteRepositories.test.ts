@@ -4,6 +4,7 @@ import {
   createIngredientLocal,
   createProposalLocal,
   createReceiptLocal,
+  deduplicateIngredientsLocal,
   deleteIngredientLocal,
   deleteReceiptLocal,
   getProposalDetailLocal,
@@ -12,6 +13,7 @@ import {
   listProposalsWithSummaryLocal,
   listSyncQueueLocal,
   markSyncQueueItemResult,
+  mergeRemoteIngredientsLocal,
   mergeRemoteReceiptsLocal,
   seedDefaultIngredientsLocal,
   updateIngredientLocal,
@@ -49,13 +51,45 @@ describe('SQLite Local Persistence, History Preservation, UID Isolation & Sync Q
     const custom = await createIngredientLocal(uidA, { name: 'Khoáng Premix', unit: 'Kg' }, db);
     expect(custom.name).toBe('Khoáng Premix');
 
-    // Duplicate name rejected
+    // Duplicate name rejected (Vietnamese case, spaces, and NFC/NFD normalization)
     await expect(
       createIngredientLocal(uidA, { name: 'khoáng premix', unit: 'Kg' }, db)
     ).rejects.toThrow();
+    await expect(
+      createIngredientLocal(uidA, { name: '  nành ', unit: 'Kg' }, db)
+    ).rejects.toThrow();
+    await expect(
+      createIngredientLocal(uidA, { name: 'Na\u0300nh', unit: 'Kg' }, db)
+    ).rejects.toThrow();
+    await expect(
+      createIngredientLocal(uidA, { name: 'Bột   cá', unit: 'Kg' }, db)
+    ).rejects.toThrow();
 
-    // User A sees 8 ingredients; User B still sees 0
-    expect(await listIngredientsLocal(uidA, undefined, db)).toHaveLength(8);
+    // Remote merge with duplicate "Nành" from another device auto-deduplicates cleanly
+    await mergeRemoteIngredientsLocal(
+      uidA,
+      [
+        {
+          id: 'remote-dup-nanh',
+          ownerUid: uidA,
+          name: 'Nành',
+          unit: 'Kg',
+          isActive: true,
+          isDeleted: false,
+          createdAt: '2026-11-28T01:00:00.000Z',
+          updatedAt: '2026-11-28T01:00:00.000Z',
+          syncStatus: 'synced',
+          version: 1,
+        },
+      ],
+      db
+    );
+    await deduplicateIngredientsLocal(uidA, db);
+    const listA = await listIngredientsLocal(uidA, undefined, db);
+    expect(listA.filter((i) => i.name === 'Nành')).toHaveLength(1);
+
+    // User A sees 8 unique ingredients; User B still sees 0
+    expect(listA).toHaveLength(8);
     expect(await listIngredientsLocal(uidB, undefined, db)).toHaveLength(0);
   });
 

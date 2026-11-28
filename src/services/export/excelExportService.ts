@@ -4,20 +4,13 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { PROPOSAL_STATUS_LABELS } from '@/constants';
+import { buildProposalReportFilename } from '@/services/export/reportFilename';
 import type { TrackingMatrix } from '@/types';
 import { formatDateShort, formatDateTimeVN, formatDateVN } from '@/utils/date';
 
 const globalWithBuffer = globalThis as typeof globalThis & { Buffer?: typeof Buffer };
 if (typeof globalWithBuffer.Buffer === 'undefined') {
   globalWithBuffer.Buffer = Buffer;
-}
-
-function sanitizeFileName(raw: string): string {
-  return raw
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-zA-Z0-9_-]+/g, '_')
-    .replace(/^_+|_+$/g, '');
 }
 
 export async function buildProposalTrackingWorkbook(
@@ -202,8 +195,11 @@ export async function exportProposalToExcel(matrix: TrackingMatrix): Promise<str
   const buffer = await workbook.xlsx.writeBuffer();
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
 
-  const safeCode = sanitizeFileName(matrix.proposal.code || 'phieu');
-  const filename = `FeedStock_${safeCode}.xlsx`;
+  const filename = buildProposalReportFilename(
+    matrix.proposal.title,
+    matrix.proposal.createdAt,
+    'xlsx'
+  );
 
   if (Platform.OS === 'web') {
     const blob = new Blob([bytes.buffer as ArrayBuffer], {
@@ -221,13 +217,16 @@ export async function exportProposalToExcel(matrix: TrackingMatrix): Promise<str
   }
 
   const targetFile = new File(Paths.cache, filename);
+  if (targetFile.exists) {
+    targetFile.delete();
+  }
   await targetFile.write(bytes);
 
   const canShare = await Sharing.isAvailableAsync();
   if (canShare) {
     await Sharing.shareAsync(targetFile.uri, {
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      dialogTitle: `Chia sẻ bảng theo dõi ${matrix.proposal.code}`,
+      dialogTitle: `Chia sẻ ${filename}`,
       UTI: 'org.openxmlformats.spreadsheetml.sheet',
     });
   }

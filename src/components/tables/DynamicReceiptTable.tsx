@@ -6,12 +6,12 @@ import type { TrackingMatrix, TrackingMatrixRow } from '@/types';
 import { formatDateShort } from '@/utils/date';
 import { formatTableQuantity } from '@/utils/number';
 
-const HEADER_HEIGHT = 44;
-const ROW_HEIGHT = 48;
-const INGREDIENT_COL_WIDTH = 120;
-const PROPOSED_COL_WIDTH = 76;
-const DATE_COL_WIDTH = 78;
-const NOTE_COL_WIDTH = 144;
+const HEADER_HEIGHT = 38;
+const ROW_HEIGHT = 42;
+const INGREDIENT_COL_WIDTH = 94;
+const PROPOSED_COL_WIDTH = 64;
+const DATE_COL_WIDTH = 62;
+const NOTE_COL_WIDTH = 114;
 
 export function DynamicReceiptTable({
   matrix,
@@ -24,12 +24,24 @@ export function DynamicReceiptTable({
 
   const getStatusColors = (row: TrackingMatrixRow) => {
     if (row.difference === 0) {
-      return { bg: tokens.sufficientSoft, fg: tokens.sufficient };
+      return {
+        bg: tokens.badgeSufficientBg,
+        border: tokens.badgeSufficientBorder,
+        fg: tokens.badgeSufficientText,
+      };
     }
     if (row.difference < 0) {
-      return { bg: tokens.shortageSoft, fg: tokens.shortage };
+      return {
+        bg: tokens.badgeShortageBg,
+        border: tokens.badgeShortageBorder,
+        fg: tokens.badgeShortageText,
+      };
     }
-    return { bg: tokens.surplusSoft, fg: tokens.surplus };
+    return {
+      bg: tokens.badgeSurplusBg,
+      border: tokens.badgeSurplusBorder,
+      fg: tokens.badgeSurplusText,
+    };
   };
 
   return (
@@ -42,7 +54,7 @@ export function DynamicReceiptTable({
         />
         <Text style={[styles.hintText, { color: tokens.textSecondary }]}>
           {matrix.dateColumns.length > 0
-            ? `Cột Nguyên liệu & ĐX được cố định • Vuốt ngang xem ${matrix.dateColumns.length} ngày nhập và ghi chú`
+            ? `Cột Nguyên liệu & ĐX cố định • Vuốt ngang xem ${matrix.dateColumns.length} ngày nhập và ghi chú`
             : 'Chưa có giao dịch nhập hàng • Nhấn "+ NHẬP NGUYÊN LIỆU" để bắt đầu'}
         </Text>
       </View>
@@ -58,12 +70,23 @@ export function DynamicReceiptTable({
                 { backgroundColor: tokens.tableHeaderBg, borderBottomColor: tokens.border },
               ]}
             >
-              <View style={[styles.cell, { width: INGREDIENT_COL_WIDTH, borderRightColor: 'rgba(255,255,255,0.18)' }]}>
+              <View
+                style={[
+                  styles.cell,
+                  { width: INGREDIENT_COL_WIDTH, borderRightColor: 'rgba(255,255,255,0.18)' },
+                ]}
+              >
                 <Text style={[styles.headerText, { color: tokens.tableHeaderText }]} numberOfLines={1}>
                   Nguyên liệu
                 </Text>
               </View>
-              <View style={[styles.cell, styles.numCell, { width: PROPOSED_COL_WIDTH, borderRightWidth: 0 }]}>
+              <View
+                style={[
+                  styles.cell,
+                  styles.numCell,
+                  { width: PROPOSED_COL_WIDTH, borderRightWidth: 0 },
+                ]}
+              >
                 <Text style={[styles.headerText, { color: tokens.tableHeaderText }]} numberOfLines={1}>
                   ĐX
                 </Text>
@@ -193,20 +216,27 @@ export function DynamicReceiptTable({
 
                     <View
                       style={[
-                        styles.cell,
-                        {
-                          width: NOTE_COL_WIDTH,
-                          backgroundColor: statusColors.bg,
-                          borderRightWidth: 0,
-                        },
+                        styles.noteCellWrap,
+                        { width: NOTE_COL_WIDTH },
                       ]}
                     >
-                      <Text
-                        style={[styles.statusNoteText, { color: statusColors.fg }]}
-                        numberOfLines={2}
+                      <View
+                        style={[
+                          styles.statusTag,
+                          {
+                            backgroundColor: statusColors.bg,
+                            borderColor: statusColors.border,
+                          },
+                        ]}
                       >
-                        {row.statusNote}
-                      </Text>
+                        <Text
+                          style={[styles.statusNoteText, { color: statusColors.fg }]}
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                        >
+                          {row.statusNote}
+                        </Text>
+                      </View>
                     </View>
                   </View>
                 );
@@ -319,7 +349,7 @@ const styles = StyleSheet.create({
   cell: {
     height: '100%',
     justifyContent: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 7,
     borderRightWidth: 1,
   },
   numCell: {
@@ -328,28 +358,42 @@ const styles = StyleSheet.create({
   dashCell: {
     alignItems: 'center',
   },
+  noteCellWrap: {
+    height: '100%',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  statusTag: {
+    borderRadius: 6,
+    borderWidth: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   headerText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
   },
   ingredientName: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
   },
   proposedValue: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
   },
   dateValue: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '500',
   },
   dashValue: {
-    fontSize: 13,
+    fontSize: 12.5,
   },
   statusNoteText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 11.5,
+    fontWeight: '800',
+    textAlign: 'center',
   },
   summaryCard: {
     borderWidth: 1,

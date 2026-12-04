@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
   FlatList,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { FAB, Searchbar, Snackbar } from 'react-native-paper';
+import { Button, FAB, Searchbar, Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -31,6 +32,7 @@ export default function IngredientsScreen() {
   const { user, notifyLocalDataChanged, triggerManualSync } = useAuthSession();
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const isWeb = Platform.OS === 'web';
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 200);
@@ -112,6 +114,7 @@ export default function IngredientsScreen() {
           {
             paddingLeft: Math.max(16, insets.left + 8),
             paddingRight: Math.max(16, insets.right + 8),
+            paddingBottom: isWeb ? 36 : 96,
           },
         ]}
         refreshing={refreshing}
@@ -129,16 +132,36 @@ export default function IngredientsScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <SyncStatusBanner />
-            <Searchbar
-              placeholder="Tìm tên nguyên liệu..."
-              value={search}
-              onChangeText={setSearch}
-              style={[
-                styles.searchbar,
-                { backgroundColor: tokens.surface, borderColor: tokens.border },
-              ]}
-              inputStyle={styles.searchbarInput}
-            />
+            <View style={isWeb ? styles.desktopTopBar : undefined}>
+              <Searchbar
+                placeholder="Tìm tên nguyên liệu..."
+                placeholderTextColor={tokens.textSecondary}
+                iconColor={tokens.textSecondary}
+                value={search}
+                onChangeText={setSearch}
+                style={[
+                  styles.searchbar,
+                  isWeb ? styles.searchbarWeb : null,
+                  { backgroundColor: tokens.surface, borderColor: tokens.border },
+                ]}
+                inputStyle={[styles.searchbarInput, { color: tokens.text }]}
+              />
+              {isWeb ? (
+                <Button
+                  mode="contained"
+                  icon="plus"
+                  onPress={() => {
+                    setEditing(null);
+                    setFormError(null);
+                    setFormOpen(true);
+                  }}
+                  style={styles.desktopAddBtn}
+                  contentStyle={styles.desktopAddBtnContent}
+                >
+                  Thêm nguyên liệu
+                </Button>
+              ) : null}
+            </View>
             <View style={styles.filterRow}>
               <Text style={[styles.countText, { color: tokens.textSecondary }]}>
                 {ingredients.length} nguyên liệu ({activeCount} đang hoạt động)
@@ -193,23 +216,25 @@ export default function IngredientsScreen() {
         }
       />
 
-      <FAB
-        icon="plus"
-        label="Thêm nguyên liệu"
-        onPress={() => {
-          setEditing(null);
-          setFormError(null);
-          setFormOpen(true);
-        }}
-        style={[
-          styles.fab,
-          {
-            backgroundColor: tokens.primary,
-            right: Math.max(16, insets.right + 12),
-          },
-        ]}
-        color={tokens.onPrimary}
-      />
+      {!isWeb ? (
+        <FAB
+          icon="plus"
+          label="Thêm nguyên liệu"
+          onPress={() => {
+            setEditing(null);
+            setFormError(null);
+            setFormOpen(true);
+          }}
+          style={[
+            styles.fab,
+            {
+              backgroundColor: tokens.primary,
+              right: Math.max(16, insets.right + 12),
+            },
+          ]}
+          color={tokens.onPrimary}
+        />
+      ) : null}
 
       <IngredientFormModal
         visible={formOpen}
@@ -262,14 +287,35 @@ const styles = StyleSheet.create({
   header: {
     marginBottom: 10,
   },
+  desktopTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 10,
+  },
   searchbar: {
     borderRadius: 12,
     borderWidth: 1,
     marginBottom: 10,
     elevation: 0,
+    height: 48,
+  },
+  searchbarWeb: {
+    flex: 1,
+    marginBottom: 0,
   },
   searchbarInput: {
-    minHeight: 44,
+    minHeight: 0,
+    paddingVertical: 0,
+    fontSize: 15,
+    alignSelf: 'center',
+  },
+  desktopAddBtn: {
+    borderRadius: 12,
+  },
+  desktopAddBtnContent: {
+    height: 48,
+    paddingHorizontal: 6,
   },
   filterRow: {
     flexDirection: 'row',

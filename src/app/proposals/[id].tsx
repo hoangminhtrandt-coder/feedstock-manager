@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -45,6 +46,7 @@ export default function ProposalTrackingScreen() {
   const { user, dataRevision, notifyLocalDataChanged, triggerManualSync } = useAuthSession();
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const isWeb = Platform.OS === 'web';
 
   const [detail, setDetail] = useState<ProposalWithSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -198,7 +200,7 @@ export default function ProposalTrackingScreen() {
           {
             paddingLeft: Math.max(16, insets.left + 8),
             paddingRight: Math.max(16, insets.right + 8),
-            paddingBottom: Math.max(100, insets.bottom + 92),
+            paddingBottom: isWeb ? 40 : Math.max(100, insets.bottom + 92),
           },
         ]}
         refreshControl={
@@ -236,6 +238,21 @@ export default function ProposalTrackingScreen() {
           ) : null}
 
           <View style={styles.exportRow}>
+            {isWeb ? (
+              <Button
+                mode="contained"
+                icon="plus"
+                onPress={() => {
+                  setEditingReceipt(null);
+                  setPreselectedIngredientId(detail.items[0]?.ingredientId ?? null);
+                  setReceiptError(null);
+                  setReceiptModalOpen(true);
+                }}
+                style={{ flex: 1.25 }}
+              >
+                Nhập nguyên liệu
+              </Button>
+            ) : null}
             <Button
               mode="outlined"
               icon="microsoft-excel"
@@ -390,26 +407,28 @@ export default function ProposalTrackingScreen() {
         </View>
       </ScrollView>
 
-      {/* Prominent "+ NHẬP NGUYÊN LIỆU" CTA */}
-      <FAB
-        icon="plus"
-        label="NHẬP NGUYÊN LIỆU"
-        onPress={() => {
-          setEditingReceipt(null);
-          setPreselectedIngredientId(detail.items[0]?.ingredientId ?? null);
-          setReceiptError(null);
-          setReceiptModalOpen(true);
-        }}
-        style={[
-          styles.fab,
-          {
-            backgroundColor: tokens.primary,
-            bottom: Math.max(16, insets.bottom + 10),
-            right: Math.max(16, insets.right + 12),
-          },
-        ]}
-        color={tokens.onPrimary}
-      />
+      {/* Prominent "+ NHẬP NGUYÊN LIỆU" CTA on mobile (desktop uses inline button in header card) */}
+      {!isWeb ? (
+        <FAB
+          icon="plus"
+          label="NHẬP NGUYÊN LIỆU"
+          onPress={() => {
+            setEditingReceipt(null);
+            setPreselectedIngredientId(detail.items[0]?.ingredientId ?? null);
+            setReceiptError(null);
+            setReceiptModalOpen(true);
+          }}
+          style={[
+            styles.fab,
+            {
+              backgroundColor: tokens.primary,
+              bottom: Math.max(16, insets.bottom + 10),
+              right: Math.max(16, insets.right + 12),
+            },
+          ]}
+          color={tokens.onPrimary}
+        />
+      ) : null}
 
       <ReceiptFormModal
         visible={receiptModalOpen}
@@ -491,6 +510,7 @@ const styles = StyleSheet.create({
   },
   exportRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginTop: 14,
   },

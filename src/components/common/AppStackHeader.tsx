@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React from 'react';
 import {
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -114,12 +115,15 @@ export function AppStackHeader({
 
 const styles = StyleSheet.create({
   wrapper: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: Platform.OS === 'web' ? 1 : StyleSheet.hairlineWidth,
   },
   bar: {
     height: 56,
     flexDirection: 'row',
     alignItems: 'center',
+    width: '100%',
+    maxWidth: Platform.OS === 'web' ? 1200 : undefined,
+    alignSelf: 'center',
   },
   backBtn: {
     width: 44,

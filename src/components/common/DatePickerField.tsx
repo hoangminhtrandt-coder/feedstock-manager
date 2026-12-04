@@ -12,7 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Button, TextInput } from 'react-native-paper';
+import { Button } from 'react-native-paper';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import {
   dateKeyToVietnamMidnightDate,
@@ -40,7 +40,6 @@ export function DatePickerField({
 }) {
   const { tokens, isDark } = useAppTheme();
   const [open, setOpen] = useState(false);
-  const [webDraft, setWebDraft] = useState(value);
 
   const safeDate = isValidDateKey(value)
     ? dateKeyToVietnamMidnightDate(value)
@@ -56,6 +55,75 @@ export function DatePickerField({
     onChange(toHoChiMinhDateKey(selected));
   };
 
+  if (Platform.OS === 'web') {
+    const todayKey = toHoChiMinhDateKey(new Date());
+    const canPickToday =
+      (!minimumDate || todayKey >= minimumDate) &&
+      (!maximumDate || todayKey <= maximumDate);
+
+    return (
+      <View style={styles.wrapper}>
+        <View style={styles.webLabelRow}>
+          <Text style={[styles.label, { color: tokens.textSecondary, marginBottom: 0 }]}>
+            {label}
+          </Text>
+          {!disabled && canPickToday && value !== todayKey ? (
+            <TouchableOpacity onPress={() => onChange(todayKey)} activeOpacity={0.7}>
+              <Text style={[styles.todayLink, { color: tokens.primary }]}>Hôm nay</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        <View
+          style={[
+            styles.webField,
+            {
+              backgroundColor: tokens.surface,
+              borderColor: errorText ? tokens.shortage : tokens.border,
+              opacity: disabled ? 0.6 : 1,
+            },
+          ]}
+        >
+          <MaterialCommunityIcons
+            name="calendar-month-outline"
+            size={19}
+            color={tokens.primary}
+          />
+          {React.createElement('input', {
+            type: 'date',
+            disabled,
+            value: isValidDateKey(value) ? value : '',
+            min: minimumDate && isValidDateKey(minimumDate) ? minimumDate : undefined,
+            max: maximumDate && isValidDateKey(maximumDate) ? maximumDate : undefined,
+            onChange: (e: { target: { value: string } }) => {
+              const next = e.target.value.trim();
+              if (isValidDateKey(next)) {
+                onChange(next);
+              }
+            },
+            style: {
+              flex: 1,
+              width: '100%',
+              minWidth: 0,
+              border: 'none',
+              backgroundColor: 'transparent',
+              color: tokens.text,
+              colorScheme: isDark ? 'dark' : 'light',
+              fontSize: 14,
+              fontWeight: 600,
+              fontFamily: 'inherit',
+              padding: '2px 0',
+              outline: 'none',
+              cursor: disabled ? 'not-allowed' : 'pointer',
+            },
+          })}
+        </View>
+        {errorText ? (
+          <Text style={[styles.errorText, { color: tokens.shortage }]}>{errorText}</Text>
+        ) : null}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.wrapper}>
       <Text style={[styles.label, { color: tokens.textSecondary }]}>{label}</Text>
@@ -63,7 +131,6 @@ export function DatePickerField({
         disabled={disabled}
         activeOpacity={0.75}
         onPress={() => {
-          setWebDraft(value);
           setOpen(true);
         }}
         style={[
@@ -151,64 +218,6 @@ export function DatePickerField({
           </View>
         </Modal>
       ) : null}
-
-      {open && Platform.OS === 'web' ? (
-        <Modal transparent animationType="fade" visible={open} onRequestClose={() => setOpen(false)}>
-          <View style={styles.modalBackdrop}>
-            <View
-              style={[
-                styles.modalCard,
-                { backgroundColor: tokens.surface, borderColor: tokens.border },
-              ]}
-            >
-              <Text style={[styles.modalTitle, { color: tokens.text }]}>{label}</Text>
-              {React.createElement('input', {
-                type: 'date',
-                value: isValidDateKey(webDraft) ? webDraft : '',
-                min: minimumDate,
-                max: maximumDate,
-                onChange: (e: { target: { value: string } }) => setWebDraft(e.target.value),
-                style: {
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  padding: '10px 12px',
-                  borderRadius: 10,
-                  border: `1px solid ${tokens.border}`,
-                  backgroundColor: isDark ? '#0B1220' : '#F8FAFC',
-                  color: tokens.text,
-                  colorScheme: isDark ? 'dark' : 'light',
-                  fontSize: 15,
-                  outline: 'none',
-                },
-              })}
-              <TextInput
-                mode="outlined"
-                label="Hoặc nhập YYYY-MM-DD"
-                value={webDraft}
-                onChangeText={setWebDraft}
-                placeholder="2026-11-28"
-              />
-              <View style={styles.modalActions}>
-                <Button onPress={() => setWebDraft(toHoChiMinhDateKey(new Date()))}>
-                  Hôm nay
-                </Button>
-                <Button onPress={() => setOpen(false)}>Hủy</Button>
-                <Button
-                  mode="contained"
-                  onPress={() => {
-                    if (isValidDateKey(webDraft.trim())) {
-                      onChange(webDraft.trim());
-                      setOpen(false);
-                    }
-                  }}
-                >
-                  Áp dụng
-                </Button>
-              </View>
-            </View>
-          </View>
-        </Modal>
-      ) : null}
     </View>
   );
 }
@@ -216,6 +225,26 @@ export function DatePickerField({
 const styles = StyleSheet.create({
   wrapper: {
     marginBottom: 12,
+  },
+  webLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+    gap: 8,
+  },
+  todayLink: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  webField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    height: 46,
   },
   label: {
     fontSize: 12,

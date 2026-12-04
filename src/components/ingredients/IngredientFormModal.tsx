@@ -59,18 +59,23 @@ export function IngredientFormModal({
       <Dialog
         visible={visible}
         onDismiss={onDismiss}
-        style={
-          keyboardHeight > 0
+        style={[
+          styles.dialog,
+          {
+            backgroundColor: tokens.surface,
+            borderColor: tokens.border,
+          },
+          Platform.OS !== 'web' && keyboardHeight > 0
             ? {
                 marginBottom: Math.min(
                   keyboardHeight * (Platform.OS === 'ios' ? 0.55 : 0.45),
                   Math.max(0, windowHeight * 0.35)
                 ),
               }
-            : undefined
-        }
+            : null,
+        ]}
       >
-        <Dialog.Title>
+        <Dialog.Title style={{ color: tokens.text }}>
           {editingIngredient ? 'Cập nhật nguyên liệu' : 'Thêm nguyên liệu mới'}
         </Dialog.Title>
         <Dialog.Content>
@@ -141,6 +146,13 @@ export function IngredientFormModal({
 }
 
 const styles = StyleSheet.create({
+  dialog: {
+    borderRadius: 18,
+    borderWidth: 1,
+    width: '92%',
+    maxWidth: 480,
+    alignSelf: 'center',
+  },
   field: {
     marginBottom: 8,
   },

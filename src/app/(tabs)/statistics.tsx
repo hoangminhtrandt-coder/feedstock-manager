@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -31,6 +32,7 @@ const PERIOD_OPTIONS: PeriodFilterPreset[] = [
 export default function StatisticsScreen() {
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const isWeb = Platform.OS === 'web';
   const { proposals, loading: loadingP } = useProposals();
   const { ingredients, loading: loadingI } = useIngredients();
   const { receipts, loading: loadingR } = useReceipts();
@@ -80,37 +82,67 @@ export default function StatisticsScreen() {
       <Text style={[styles.filterHeading, { color: tokens.text }]}>
         Khoảng thời gian
       </Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipRow}
-      >
-        {PERIOD_OPTIONS.map((key) => {
-          const active = preset === key;
-          return (
-            <TouchableOpacity
-              key={key}
-              onPress={() => setPreset(key)}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: active ? tokens.primary : tokens.surface,
-                  borderColor: active ? tokens.primary : tokens.border,
-                },
-              ]}
-            >
-              <Text
+      {isWeb ? (
+        <View style={styles.chipWrapRow}>
+          {PERIOD_OPTIONS.map((key) => {
+            const active = preset === key;
+            return (
+              <TouchableOpacity
+                key={key}
+                onPress={() => setPreset(key)}
                 style={[
-                  styles.chipText,
-                  { color: active ? tokens.onPrimary : tokens.text },
+                  styles.chip,
+                  {
+                    backgroundColor: active ? tokens.primary : tokens.surface,
+                    borderColor: active ? tokens.primary : tokens.border,
+                  },
                 ]}
               >
-                {PERIOD_FILTER_LABELS[key]}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: active ? tokens.onPrimary : tokens.text },
+                  ]}
+                >
+                  {PERIOD_FILTER_LABELS[key]}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+        >
+          {PERIOD_OPTIONS.map((key) => {
+            const active = preset === key;
+            return (
+              <TouchableOpacity
+                key={key}
+                onPress={() => setPreset(key)}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: active ? tokens.primary : tokens.surface,
+                    borderColor: active ? tokens.primary : tokens.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: active ? tokens.onPrimary : tokens.text },
+                  ]}
+                >
+                  {PERIOD_FILTER_LABELS[key]}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      )}
 
       {preset === 'custom' ? (
         <View style={styles.customRangeRow}>
@@ -141,57 +173,107 @@ export default function StatisticsScreen() {
       <Text style={[styles.filterHeading, { color: tokens.text }]}>
         Lọc theo nguyên liệu
       </Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipRow}
-      >
-        <TouchableOpacity
-          onPress={() => setSelectedIngredientId(null)}
-          style={[
-            styles.chip,
-            {
-              backgroundColor: selectedIngredientId === null ? tokens.info : tokens.surface,
-              borderColor: selectedIngredientId === null ? tokens.info : tokens.border,
-            },
-          ]}
-        >
-          <Text
+      {isWeb ? (
+        <View style={styles.chipWrapRow}>
+          <TouchableOpacity
+            onPress={() => setSelectedIngredientId(null)}
             style={[
-              styles.chipText,
-              { color: selectedIngredientId === null ? '#FFFFFF' : tokens.text },
+              styles.chip,
+              {
+                backgroundColor: selectedIngredientId === null ? tokens.info : tokens.surface,
+                borderColor: selectedIngredientId === null ? tokens.info : tokens.border,
+              },
             ]}
           >
-            Tất cả nguyên liệu
-          </Text>
-        </TouchableOpacity>
-
-        {ingredients.map((ing) => {
-          const active = selectedIngredientId === ing.id;
-          return (
-            <TouchableOpacity
-              key={ing.id}
-              onPress={() => setSelectedIngredientId(ing.id)}
+            <Text
               style={[
-                styles.chip,
-                {
-                  backgroundColor: active ? tokens.info : tokens.surface,
-                  borderColor: active ? tokens.info : tokens.border,
-                },
+                styles.chipText,
+                { color: selectedIngredientId === null ? tokens.onInfo : tokens.text },
               ]}
             >
-              <Text
+              Tất cả nguyên liệu
+            </Text>
+          </TouchableOpacity>
+
+          {ingredients.map((ing) => {
+            const active = selectedIngredientId === ing.id;
+            return (
+              <TouchableOpacity
+                key={ing.id}
+                onPress={() => setSelectedIngredientId(ing.id)}
                 style={[
-                  styles.chipText,
-                  { color: active ? '#FFFFFF' : tokens.text },
+                  styles.chip,
+                  {
+                    backgroundColor: active ? tokens.info : tokens.surface,
+                    borderColor: active ? tokens.info : tokens.border,
+                  },
                 ]}
               >
-                {ing.name}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: active ? tokens.onInfo : tokens.text },
+                  ]}
+                >
+                  {ing.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+        >
+          <TouchableOpacity
+            onPress={() => setSelectedIngredientId(null)}
+            style={[
+              styles.chip,
+              {
+                backgroundColor: selectedIngredientId === null ? tokens.info : tokens.surface,
+                borderColor: selectedIngredientId === null ? tokens.info : tokens.border,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.chipText,
+                { color: selectedIngredientId === null ? tokens.onInfo : tokens.text },
+              ]}
+            >
+              Tất cả nguyên liệu
+            </Text>
+          </TouchableOpacity>
+
+          {ingredients.map((ing) => {
+            const active = selectedIngredientId === ing.id;
+            return (
+              <TouchableOpacity
+                key={ing.id}
+                onPress={() => setSelectedIngredientId(ing.id)}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: active ? tokens.info : tokens.surface,
+                    borderColor: active ? tokens.info : tokens.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: active ? tokens.onInfo : tokens.text },
+                  ]}
+                >
+                  {ing.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      )}
 
       <ChartSection
         dataset={dataset}
@@ -216,6 +298,12 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   chipRow: {
+    gap: 8,
+    paddingBottom: 12,
+  },
+  chipWrapRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     paddingBottom: 12,
   },

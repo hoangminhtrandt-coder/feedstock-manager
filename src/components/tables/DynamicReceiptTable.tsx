@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import {
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,8 +16,8 @@ import type { TrackingMatrix, TrackingMatrixRow } from '@/types';
 import { formatDateShort } from '@/utils/date';
 import { formatTableQuantity } from '@/utils/number';
 
-const HEADER_HEIGHT = 40;
-const ROW_HEIGHT = 44;
+const HEADER_HEIGHT = Platform.OS === 'web' ? 44 : 40;
+const ROW_HEIGHT = Platform.OS === 'web' ? 48 : 44;
 
 export function DynamicReceiptTable({
   matrix,
@@ -29,8 +30,11 @@ export function DynamicReceiptTable({
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isLandscape = windowWidth > windowHeight;
 
+  const isWeb = Platform.OS === 'web';
   // Fallback width matches screen horizontal padding (16 * 2) + 2px card border
-  const [cardInnerWidth, setCardInnerWidth] = useState<number>(Math.max(280, windowWidth - 34));
+  const [cardInnerWidth, setCardInnerWidth] = useState<number>(
+    Math.max(280, (isWeb ? Math.min(windowWidth, 1200) : windowWidth) - 34)
+  );
 
   const handleCardLayout = (event: LayoutChangeEvent) => {
     const measured = Math.floor(event.nativeEvent.layout.width) - 2;
@@ -40,8 +44,11 @@ export function DynamicReceiptTable({
   };
 
   const layout = useMemo(
-    () => computeResponsiveTableLayout(cardInnerWidth, matrix.dateColumns.length),
-    [cardInnerWidth, matrix.dateColumns.length]
+    () =>
+      computeResponsiveTableLayout(cardInnerWidth, matrix.dateColumns.length, {
+        desktop: isWeb,
+      }),
+    [cardInnerWidth, matrix.dateColumns.length, isWeb]
   );
 
   const fontSizes = useMemo(() => {
@@ -83,10 +90,14 @@ export function DynamicReceiptTable({
 
   const hintMessage =
     matrix.dateColumns.length === 0
-      ? 'Chưa có giao dịch nhập hàng • Nhấn "+ NHẬP NGUYÊN LIỆU" để bắt đầu'
+      ? isWeb
+        ? 'Chưa có giao dịch nhập hàng • Nhấn "+ Nhập nguyên liệu" ở trên hoặc nhấp vào dòng để bắt đầu'
+        : 'Chưa có giao dịch nhập hàng • Nhấn "+ NHẬP NGUYÊN LIỆU" để bắt đầu'
       : layout.needsHorizontalScroll
-        ? `Cột Nguyên liệu & ĐX cố định • Vuốt ngang xem ${matrix.dateColumns.length} ngày nhập`
-        : `Hiển thị toàn bộ ${matrix.dateColumns.length} ngày nhập • Chạm vào dòng để nhập nhanh`;
+        ? isWeb
+          ? `Cột Nguyên liệu & ĐX cố định • Kéo thanh cuộn ngang bên dưới để xem ${matrix.dateColumns.length} ngày nhập`
+          : `Cột Nguyên liệu & ĐX cố định • Vuốt ngang xem ${matrix.dateColumns.length} ngày nhập`
+        : `Hiển thị toàn bộ ${matrix.dateColumns.length} ngày nhập • ${isWeb ? 'Nhấp' : 'Chạm'} vào dòng để nhập nhanh`;
 
   const rightPaneContent = (
     <View style={{ width: layout.scrollableTotalWidth }}>
@@ -392,7 +403,12 @@ export function DynamicReceiptTable({
           Tổng hợp cuối bảng
         </Text>
         <View style={styles.summaryGrid}>
-          <View style={[styles.summaryItem, { width: isLandscape ? '23%' : '47%' }]}>
+          <View
+            style={[
+              styles.summaryItem,
+              isWeb ? styles.summaryItemWeb : { width: isLandscape ? '23%' : '47%' },
+            ]}
+          >
             <Text style={[styles.summaryLabel, { color: tokens.textSecondary }]}>
               Tổng đề xuất
             </Text>
@@ -401,7 +417,12 @@ export function DynamicReceiptTable({
               {summaryUnitSuffix}
             </Text>
           </View>
-          <View style={[styles.summaryItem, { width: isLandscape ? '23%' : '47%' }]}>
+          <View
+            style={[
+              styles.summaryItem,
+              isWeb ? styles.summaryItemWeb : { width: isLandscape ? '23%' : '47%' },
+            ]}
+          >
             <Text style={[styles.summaryLabel, { color: tokens.textSecondary }]}>
               Tổng đã nhập
             </Text>
@@ -410,7 +431,12 @@ export function DynamicReceiptTable({
               {summaryUnitSuffix}
             </Text>
           </View>
-          <View style={[styles.summaryItem, { width: isLandscape ? '23%' : '47%' }]}>
+          <View
+            style={[
+              styles.summaryItem,
+              isWeb ? styles.summaryItemWeb : { width: isLandscape ? '23%' : '47%' },
+            ]}
+          >
             <Text style={[styles.summaryLabel, { color: tokens.textSecondary }]}>
               Tổng còn thiếu
             </Text>
@@ -419,7 +445,12 @@ export function DynamicReceiptTable({
               {summaryUnitSuffix}
             </Text>
           </View>
-          <View style={[styles.summaryItem, { width: isLandscape ? '23%' : '47%' }]}>
+          <View
+            style={[
+              styles.summaryItem,
+              isWeb ? styles.summaryItemWeb : { width: isLandscape ? '23%' : '47%' },
+            ]}
+          >
             <Text style={[styles.summaryLabel, { color: tokens.textSecondary }]}>
               Tổng nhập dư
             </Text>
@@ -544,6 +575,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   summaryItem: {},
+  summaryItemWeb: {
+    flex: 1,
+    minWidth: 160,
+  },
   summaryLabel: {
     fontSize: 12,
   },

@@ -48,4 +48,20 @@ describe('computeResponsiveTableLayout', () => {
     expect(landscapeMany.needsHorizontalScroll).toBe(true);
     expect(landscapeMany.scrollableTotalWidth).toBe(12 * 64 + 114);
   });
+
+  it('uses wider readable desktop minimums on Windows without clipping status pills', () => {
+    const desktopFit = computeResponsiveTableLayout(1160, 5, { desktop: true });
+    expect(desktopFit.needsHorizontalScroll).toBe(false);
+    expect(desktopFit.fontScale).toBe('comfortable');
+    expect(desktopFit.stickyTotalWidth + desktopFit.scrollableTotalWidth + 2).toBe(1160);
+    expect(desktopFit.noteWidth).toBeGreaterThanOrEqual(148);
+    expect(desktopFit.ingredientWidth).toBeGreaterThanOrEqual(128);
+
+    const desktopScroll = computeResponsiveTableLayout(1160, 14, { desktop: true });
+    expect(desktopScroll.needsHorizontalScroll).toBe(true);
+    expect(desktopScroll.fontScale).toBe('comfortable');
+    expect(desktopScroll.ingredientWidth).toBe(148);
+    expect(desktopScroll.noteWidth).toBe(156);
+    expect(desktopScroll.dateWidth).toBe(82);
+  });
 });

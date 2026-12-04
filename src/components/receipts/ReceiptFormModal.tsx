@@ -94,8 +94,10 @@ export function ReceiptFormModal({
     onSubmit({ ...values, item: matchedItem });
   };
 
-  const sheetMaxHeight =
-    keyboardHeight > 0
+  const isWeb = Platform.OS === 'web';
+  const sheetMaxHeight = isWeb
+    ? Math.min(Math.max(360, windowHeight - 48), 660)
+    : keyboardHeight > 0
       ? Math.max(260, windowHeight - keyboardHeight - insets.top - 16)
       : windowHeight * 0.88;
 
@@ -103,6 +105,7 @@ export function ReceiptFormModal({
     <View
       style={[
         styles.backdrop,
+        isWeb ? styles.backdropWeb : null,
         Platform.OS === 'android' && keyboardHeight > 0
           ? { paddingBottom: keyboardHeight }
           : null,
@@ -111,11 +114,14 @@ export function ReceiptFormModal({
       <View
         style={[
           styles.sheet,
+          isWeb ? styles.sheetWeb : null,
           {
             backgroundColor: tokens.surface,
             borderColor: tokens.border,
             maxHeight: sheetMaxHeight,
-            paddingBottom: Math.max(20, keyboardHeight > 0 ? 12 : insets.bottom + 12),
+            paddingBottom: isWeb
+              ? 18
+              : Math.max(20, keyboardHeight > 0 ? 12 : insets.bottom + 12),
             paddingLeft: Math.max(20, insets.left + 12),
             paddingRight: Math.max(20, insets.right + 12),
           },
@@ -131,9 +137,10 @@ export function ReceiptFormModal({
         </View>
 
         <ScrollView
+          style={styles.formScroll}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
-          showsVerticalScrollIndicator={false}
+          showsVerticalScrollIndicator={isWeb}
         >
           <Controller
             control={control}
@@ -237,30 +244,36 @@ export function ReceiptFormModal({
             )}
           />
 
-          {serverError ? (
-            <Text style={[styles.serverError, { color: tokens.shortage }]}>
-              {serverError}
-            </Text>
-          ) : null}
-
-          <View style={styles.footer}>
-            <Button
-              mode="contained"
-              onPress={() => void handleSubmit(handleValidSubmit)()}
-              loading={saving}
-              disabled={saving}
-              contentStyle={styles.saveBtnContent}
-            >
-              {editingReceipt ? 'Lưu thay đổi' : 'Lưu giao dịch nhập'}
-            </Button>
-          </View>
         </ScrollView>
+
+        {serverError ? (
+          <Text style={[styles.serverError, { color: tokens.shortage }]}>
+            {serverError}
+          </Text>
+        ) : null}
+
+        <View style={[styles.footer, { borderTopColor: tokens.border }]}>
+          <Button
+            mode="contained"
+            onPress={() => void handleSubmit(handleValidSubmit)()}
+            loading={saving}
+            disabled={saving}
+            contentStyle={styles.saveBtnContent}
+          >
+            {editingReceipt ? 'Lưu thay đổi' : 'Lưu giao dịch nhập'}
+          </Button>
+        </View>
       </View>
     </View>
   );
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onDismiss}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={isWeb ? 'fade' : 'slide'}
+      onRequestClose={onDismiss}
+    >
       {Platform.OS === 'ios' ? (
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           {sheetContent}
@@ -275,8 +288,12 @@ export function ReceiptFormModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(2,6,23,0.62)',
     justifyContent: 'flex-end',
+  },
+  backdropWeb: {
+    justifyContent: 'center',
+    padding: 20,
   },
   sheet: {
     borderTopLeftRadius: 24,
@@ -287,6 +304,14 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 640,
     alignSelf: 'center',
+  },
+  sheetWeb: {
+    borderRadius: 18,
+    borderBottomWidth: 1,
+    maxWidth: 560,
+  },
+  formScroll: {
+    flexShrink: 1,
   },
   header: {
     flexDirection: 'row',
@@ -328,7 +353,8 @@ const styles = StyleSheet.create({
   },
   footer: {
     marginTop: 8,
-    marginBottom: 8,
+    paddingTop: 12,
+    borderTopWidth: 1,
   },
   saveBtnContent: {
     height: 48,

@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import {
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -40,6 +41,7 @@ export default function CreateOrEditProposalScreen() {
   const { user, notifyLocalDataChanged } = useAuthSession();
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const isWeb = Platform.OS === 'web';
   const { ingredients: activeIngredients, loading: loadingIngredients } = useIngredients({
     activeOnly: true,
   });
@@ -160,7 +162,7 @@ export default function CreateOrEditProposalScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator={isWeb}
       >
         <View
           style={[
@@ -368,7 +370,7 @@ export default function CreateOrEditProposalScreen() {
                   render={({ field: { value, onChange, onBlur } }) => (
                     <View style={styles.field}>
                       <QuantityInput
-                        dense
+                        dense={!isWeb}
                         label={`Số lượng đề xuất (${fieldItem.unitSnapshot}) *`}
                         value={value}
                         onChangeQuantity={onChange}
@@ -391,7 +393,7 @@ export default function CreateOrEditProposalScreen() {
                   render={({ field: { value, onChange, onBlur } }) => (
                     <TextInput
                       mode="outlined"
-                      dense
+                      dense={!isWeb}
                       label="Ghi chú dòng (tùy chọn)"
                       value={value ?? ''}
                       onChangeText={onChange}
@@ -421,17 +423,18 @@ export default function CreateOrEditProposalScreen() {
       <Modal
         visible={pickerVisible}
         transparent
-        animationType="slide"
+        animationType={isWeb ? 'fade' : 'slide'}
         onRequestClose={() => setPickerVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <View style={[styles.modalBackdrop, isWeb ? styles.modalBackdropWeb : null]}>
           <View
             style={[
               styles.modalSheet,
+              isWeb ? styles.modalSheetWeb : null,
               {
                 backgroundColor: tokens.surface,
                 borderColor: tokens.border,
-                paddingBottom: Math.max(20, insets.bottom + 12),
+                paddingBottom: isWeb ? 18 : Math.max(20, insets.bottom + 12),
                 paddingLeft: Math.max(20, insets.left + 12),
                 paddingRight: Math.max(20, insets.right + 12),
                 maxHeight: '85%',
@@ -467,7 +470,7 @@ export default function CreateOrEditProposalScreen() {
               </Button>
             ) : null}
 
-            <ScrollView style={{ maxHeight: 380 }}>
+            <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={isWeb}>
               {availableToAdd.length === 0 ? (
                 <Text style={[styles.allAddedText, { color: tokens.textSecondary }]}>
                   Tất cả nguyên liệu đang hoạt động đã có trong phiếu.
@@ -617,8 +620,12 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(2,6,23,0.62)',
     justifyContent: 'flex-end',
+  },
+  modalBackdropWeb: {
+    justifyContent: 'center',
+    padding: 20,
   },
   modalSheet: {
     borderTopLeftRadius: 24,
@@ -629,6 +636,11 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 640,
     alignSelf: 'center',
+  },
+  modalSheetWeb: {
+    borderRadius: 18,
+    borderBottomWidth: 1,
+    maxWidth: 540,
   },
   modalHeader: {
     flexDirection: 'row',

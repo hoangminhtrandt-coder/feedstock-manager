@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   FlatList,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -33,6 +34,7 @@ export default function ReceiptHistoryScreen() {
   const { user, notifyLocalDataChanged, triggerManualSync } = useAuthSession();
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const isWeb = Platform.OS === 'web';
   const [refreshing, setRefreshing] = useState(false);
 
   const today = getTodayDateKey();
@@ -129,60 +131,113 @@ export default function ReceiptHistoryScreen() {
               </View>
             </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipRow}
-            >
-              <TouchableOpacity
-                onPress={() => setSelectedIngredientId(null)}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor:
-                      selectedIngredientId === null ? tokens.primary : tokens.surface,
-                    borderColor:
-                      selectedIngredientId === null ? tokens.primary : tokens.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: selectedIngredientId === null ? tokens.onPrimary : tokens.text,
-                    fontSize: 12,
-                    fontWeight: '700',
-                  }}
+            {isWeb ? (
+              <View style={styles.chipWrapRow}>
+                <TouchableOpacity
+                  onPress={() => setSelectedIngredientId(null)}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor:
+                        selectedIngredientId === null ? tokens.primary : tokens.surface,
+                      borderColor:
+                        selectedIngredientId === null ? tokens.primary : tokens.border,
+                    },
+                  ]}
                 >
-                  Tất cả nguyên liệu
-                </Text>
-              </TouchableOpacity>
-              {ingredients.map((ing) => {
-                const active = selectedIngredientId === ing.id;
-                return (
-                  <TouchableOpacity
-                    key={ing.id}
-                    onPress={() => setSelectedIngredientId(ing.id)}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: active ? tokens.primary : tokens.surface,
-                        borderColor: active ? tokens.primary : tokens.border,
-                      },
-                    ]}
+                  <Text
+                    style={{
+                      color: selectedIngredientId === null ? tokens.onPrimary : tokens.text,
+                      fontSize: 12,
+                      fontWeight: '700',
+                    }}
                   >
-                    <Text
-                      style={{
-                        color: active ? tokens.onPrimary : tokens.text,
-                        fontSize: 12,
-                        fontWeight: '700',
-                      }}
+                    Tất cả nguyên liệu
+                  </Text>
+                </TouchableOpacity>
+                {ingredients.map((ing) => {
+                  const active = selectedIngredientId === ing.id;
+                  return (
+                    <TouchableOpacity
+                      key={ing.id}
+                      onPress={() => setSelectedIngredientId(ing.id)}
+                      style={[
+                        styles.chip,
+                        {
+                          backgroundColor: active ? tokens.primary : tokens.surface,
+                          borderColor: active ? tokens.primary : tokens.border,
+                        },
+                      ]}
                     >
-                      {ing.name}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+                      <Text
+                        style={{
+                          color: active ? tokens.onPrimary : tokens.text,
+                          fontSize: 12,
+                          fontWeight: '700',
+                        }}
+                      >
+                        {ing.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ) : (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+              >
+                <TouchableOpacity
+                  onPress={() => setSelectedIngredientId(null)}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor:
+                        selectedIngredientId === null ? tokens.primary : tokens.surface,
+                      borderColor:
+                        selectedIngredientId === null ? tokens.primary : tokens.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: selectedIngredientId === null ? tokens.onPrimary : tokens.text,
+                      fontSize: 12,
+                      fontWeight: '700',
+                    }}
+                  >
+                    Tất cả nguyên liệu
+                  </Text>
+                </TouchableOpacity>
+                {ingredients.map((ing) => {
+                  const active = selectedIngredientId === ing.id;
+                  return (
+                    <TouchableOpacity
+                      key={ing.id}
+                      onPress={() => setSelectedIngredientId(ing.id)}
+                      style={[
+                        styles.chip,
+                        {
+                          backgroundColor: active ? tokens.primary : tokens.surface,
+                          borderColor: active ? tokens.primary : tokens.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: active ? tokens.onPrimary : tokens.text,
+                          fontSize: 12,
+                          fontWeight: '700',
+                        }}
+                      >
+                        {ing.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            )}
 
             <Text style={[styles.resultCount, { color: tokens.textSecondary }]}>
               Tìm thấy {receipts.length} giao dịch nhập
@@ -340,6 +395,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   chipRow: {
+    gap: 8,
+    paddingBottom: 10,
+  },
+  chipWrapRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     paddingBottom: 10,
   },

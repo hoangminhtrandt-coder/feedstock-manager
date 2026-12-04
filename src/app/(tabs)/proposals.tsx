@@ -2,13 +2,14 @@ import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   FlatList,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { FAB, Searchbar, Snackbar } from 'react-native-paper';
+import { Button, FAB, Searchbar, Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DatePickerField } from '@/components/common/DatePickerField';
@@ -31,6 +32,7 @@ export default function ProposalsScreen() {
   const { user, notifyLocalDataChanged, triggerManualSync } = useAuthSession();
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const isWeb = Platform.OS === 'web';
   const { proposals, loading, reload } = useProposals();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -111,6 +113,7 @@ export default function ProposalsScreen() {
           {
             paddingLeft: Math.max(16, insets.left + 8),
             paddingRight: Math.max(16, insets.right + 8),
+            paddingBottom: isWeb ? 36 : 96,
           },
         ]}
         onRefresh={() => {
@@ -129,105 +132,204 @@ export default function ProposalsScreen() {
           <View style={styles.headerBlock}>
             <SyncStatusBanner />
 
-            <Searchbar
-              placeholder="Tìm mã phiếu, tên phiếu..."
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              style={[
-                styles.searchbar,
-                { backgroundColor: tokens.surface, borderColor: tokens.border },
-              ]}
-              inputStyle={styles.searchbarInput}
-            />
+            <View style={isWeb ? styles.desktopTopBar : undefined}>
+              <Searchbar
+                placeholder="Tìm mã phiếu, tên phiếu..."
+                placeholderTextColor={tokens.textSecondary}
+                iconColor={tokens.textSecondary}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                style={[
+                  styles.searchbar,
+                  isWeb ? styles.searchbarWeb : null,
+                  { backgroundColor: tokens.surface, borderColor: tokens.border },
+                ]}
+                inputStyle={[styles.searchbarInput, { color: tokens.text }]}
+              />
+              {isWeb ? (
+                <Button
+                  mode="contained"
+                  icon="plus"
+                  onPress={() => router.push('/proposals/create')}
+                  style={styles.desktopAddBtn}
+                  contentStyle={styles.desktopAddBtnContent}
+                >
+                  Tạo phiếu mới
+                </Button>
+              ) : null}
+            </View>
 
             {/* Status Chips */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipRow}
-            >
-              {(
-                [
-                  { key: 'all', label: `Tất cả (${proposals.length})` },
-                  {
-                    key: 'in_progress',
-                    label: `Đang nhập (${
-                      proposals.filter((p) => p.computedStatus === 'in_progress').length
-                    })`,
-                  },
-                  {
-                    key: 'completed',
-                    label: `Hoàn thành (${
-                      proposals.filter((p) => p.computedStatus === 'completed').length
-                    })`,
-                  },
-                ] as const
-              ).map((tab) => {
-                const active = statusFilter === tab.key;
-                return (
-                  <TouchableOpacity
-                    key={tab.key}
-                    onPress={() => setStatusFilter(tab.key)}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: active ? tokens.primary : tokens.surface,
-                        borderColor: active ? tokens.primary : tokens.border,
-                      },
-                    ]}
-                  >
-                    <Text
+            {isWeb ? (
+              <View style={styles.chipWrapRow}>
+                {(
+                  [
+                    { key: 'all', label: `Tất cả (${proposals.length})` },
+                    {
+                      key: 'in_progress',
+                      label: `Đang nhập (${
+                        proposals.filter((p) => p.computedStatus === 'in_progress').length
+                      })`,
+                    },
+                    {
+                      key: 'completed',
+                      label: `Hoàn thành (${
+                        proposals.filter((p) => p.computedStatus === 'completed').length
+                      })`,
+                    },
+                  ] as const
+                ).map((tab) => {
+                  const active = statusFilter === tab.key;
+                  return (
+                    <TouchableOpacity
+                      key={tab.key}
+                      onPress={() => setStatusFilter(tab.key)}
                       style={[
-                        styles.chipText,
-                        { color: active ? tokens.onPrimary : tokens.text },
+                        styles.chip,
+                        {
+                          backgroundColor: active ? tokens.primary : tokens.surface,
+                          borderColor: active ? tokens.primary : tokens.border,
+                        },
                       ]}
                     >
-                      {tab.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+                      <Text
+                        style={[
+                          styles.chipText,
+                          { color: active ? tokens.onPrimary : tokens.text },
+                        ]}
+                      >
+                        {tab.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ) : (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+              >
+                {(
+                  [
+                    { key: 'all', label: `Tất cả (${proposals.length})` },
+                    {
+                      key: 'in_progress',
+                      label: `Đang nhập (${
+                        proposals.filter((p) => p.computedStatus === 'in_progress').length
+                      })`,
+                    },
+                    {
+                      key: 'completed',
+                      label: `Hoàn thành (${
+                        proposals.filter((p) => p.computedStatus === 'completed').length
+                      })`,
+                    },
+                  ] as const
+                ).map((tab) => {
+                  const active = statusFilter === tab.key;
+                  return (
+                    <TouchableOpacity
+                      key={tab.key}
+                      onPress={() => setStatusFilter(tab.key)}
+                      style={[
+                        styles.chip,
+                        {
+                          backgroundColor: active ? tokens.primary : tokens.surface,
+                          borderColor: active ? tokens.primary : tokens.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          { color: active ? tokens.onPrimary : tokens.text },
+                        ]}
+                      >
+                        {tab.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            )}
 
             {/* Date Filter Mode */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipRow}
-            >
-              {(
-                [
-                  { key: 'all', label: 'Mọi thời gian' },
-                  { key: 'day', label: 'Theo ngày' },
-                  { key: 'month', label: 'Theo tháng' },
-                  { key: 'year', label: 'Theo năm' },
-                ] as const
-              ).map((m) => {
-                const active = dateFilterMode === m.key;
-                return (
-                  <TouchableOpacity
-                    key={m.key}
-                    onPress={() => setDateFilterMode(m.key)}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: active ? tokens.infoSoft : tokens.surface,
-                        borderColor: active ? tokens.info : tokens.border,
-                      },
-                    ]}
-                  >
-                    <Text
+            {isWeb ? (
+              <View style={styles.chipWrapRow}>
+                {(
+                  [
+                    { key: 'all', label: 'Mọi thời gian' },
+                    { key: 'day', label: 'Theo ngày' },
+                    { key: 'month', label: 'Theo tháng' },
+                    { key: 'year', label: 'Theo năm' },
+                  ] as const
+                ).map((m) => {
+                  const active = dateFilterMode === m.key;
+                  return (
+                    <TouchableOpacity
+                      key={m.key}
+                      onPress={() => setDateFilterMode(m.key)}
                       style={[
-                        styles.chipText,
-                        { color: active ? tokens.info : tokens.textSecondary },
+                        styles.chip,
+                        {
+                          backgroundColor: active ? tokens.badgeInfoBg : tokens.surface,
+                          borderColor: active ? tokens.info : tokens.border,
+                        },
                       ]}
                     >
-                      {m.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+                      <Text
+                        style={[
+                          styles.chipText,
+                          { color: active ? tokens.badgeInfoText : tokens.textSecondary },
+                        ]}
+                      >
+                        {m.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ) : (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+              >
+                {(
+                  [
+                    { key: 'all', label: 'Mọi thời gian' },
+                    { key: 'day', label: 'Theo ngày' },
+                    { key: 'month', label: 'Theo tháng' },
+                    { key: 'year', label: 'Theo năm' },
+                  ] as const
+                ).map((m) => {
+                  const active = dateFilterMode === m.key;
+                  return (
+                    <TouchableOpacity
+                      key={m.key}
+                      onPress={() => setDateFilterMode(m.key)}
+                      style={[
+                        styles.chip,
+                        {
+                          backgroundColor: active ? tokens.badgeInfoBg : tokens.surface,
+                          borderColor: active ? tokens.info : tokens.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          { color: active ? tokens.badgeInfoText : tokens.textSecondary },
+                        ]}
+                      >
+                        {m.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            )}
 
             {dateFilterMode === 'day' ? (
               <DatePickerField
@@ -239,38 +341,166 @@ export default function ProposalsScreen() {
 
             {dateFilterMode === 'month' ? (
               <View style={styles.monthYearBox}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.chipRow}
-                >
-                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
-                    const active = selectedMonth === m;
+                {isWeb ? (
+                  <View style={styles.chipWrapRow}>
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
+                      const active = selectedMonth === m;
+                      return (
+                        <TouchableOpacity
+                          key={m}
+                          onPress={() => setSelectedMonth(m)}
+                          style={[
+                            styles.smallChip,
+                            {
+                              backgroundColor: active ? tokens.primary : tokens.surface,
+                              borderColor: active ? tokens.primary : tokens.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              color: active ? tokens.onPrimary : tokens.text,
+                              fontSize: 12,
+                              fontWeight: '700',
+                            }}
+                          >
+                            Tháng {m}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.chipRow}
+                  >
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
+                      const active = selectedMonth === m;
+                      return (
+                        <TouchableOpacity
+                          key={m}
+                          onPress={() => setSelectedMonth(m)}
+                          style={[
+                            styles.smallChip,
+                            {
+                              backgroundColor: active ? tokens.primary : tokens.surface,
+                              borderColor: active ? tokens.primary : tokens.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              color: active ? tokens.onPrimary : tokens.text,
+                              fontSize: 12,
+                              fontWeight: '700',
+                            }}
+                          >
+                            Tháng {m}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                )}
+                {isWeb ? (
+                  <View style={styles.chipWrapRow}>
+                    {availableYears.map((y) => {
+                      const active = selectedYear === y;
+                      return (
+                        <TouchableOpacity
+                          key={y}
+                          onPress={() => setSelectedYear(y)}
+                          style={[
+                            styles.smallChip,
+                            {
+                              backgroundColor: active ? tokens.info : tokens.surface,
+                              borderColor: active ? tokens.info : tokens.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              color: active ? tokens.onInfo : tokens.text,
+                              fontSize: 12,
+                              fontWeight: '700',
+                            }}
+                          >
+                            {y}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.chipRow}
+                  >
+                    {availableYears.map((y) => {
+                      const active = selectedYear === y;
+                      return (
+                        <TouchableOpacity
+                          key={y}
+                          onPress={() => setSelectedYear(y)}
+                          style={[
+                            styles.smallChip,
+                            {
+                              backgroundColor: active ? tokens.info : tokens.surface,
+                              borderColor: active ? tokens.info : tokens.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              color: active ? tokens.onInfo : tokens.text,
+                              fontSize: 12,
+                              fontWeight: '700',
+                            }}
+                          >
+                            {y}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                )}
+              </View>
+            ) : null}
+
+            {dateFilterMode === 'year' ? (
+              isWeb ? (
+                <View style={styles.chipWrapRow}>
+                  {availableYears.map((y) => {
+                    const active = selectedYear === y;
                     return (
                       <TouchableOpacity
-                        key={m}
-                        onPress={() => setSelectedMonth(m)}
+                        key={y}
+                        onPress={() => setSelectedYear(y)}
                         style={[
                           styles.smallChip,
                           {
-                            backgroundColor: active ? tokens.primary : tokens.surface,
-                            borderColor: active ? tokens.primary : tokens.border,
+                            backgroundColor: active ? tokens.info : tokens.surface,
+                            borderColor: active ? tokens.info : tokens.border,
                           },
                         ]}
                       >
                         <Text
                           style={{
-                            color: active ? tokens.onPrimary : tokens.text,
+                            color: active ? tokens.onInfo : tokens.text,
                             fontSize: 12,
                             fontWeight: '700',
                           }}
                         >
-                          Tháng {m}
+                          Năm {y}
                         </Text>
                       </TouchableOpacity>
                     );
                   })}
-                </ScrollView>
+                </View>
+              ) : (
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -292,53 +522,18 @@ export default function ProposalsScreen() {
                       >
                         <Text
                           style={{
-                            color: active ? '#FFFFFF' : tokens.text,
+                            color: active ? tokens.onInfo : tokens.text,
                             fontSize: 12,
                             fontWeight: '700',
                           }}
                         >
-                          {y}
+                          Năm {y}
                         </Text>
                       </TouchableOpacity>
                     );
                   })}
                 </ScrollView>
-              </View>
-            ) : null}
-
-            {dateFilterMode === 'year' ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipRow}
-              >
-                {availableYears.map((y) => {
-                  const active = selectedYear === y;
-                  return (
-                    <TouchableOpacity
-                      key={y}
-                      onPress={() => setSelectedYear(y)}
-                      style={[
-                        styles.smallChip,
-                        {
-                          backgroundColor: active ? tokens.info : tokens.surface,
-                          borderColor: active ? tokens.info : tokens.border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color: active ? '#FFFFFF' : tokens.text,
-                          fontSize: 12,
-                          fontWeight: '700',
-                        }}
-                      >
-                        Năm {y}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+              )
             ) : null}
           </View>
         }
@@ -373,19 +568,21 @@ export default function ProposalsScreen() {
         }
       />
 
-      <FAB
-        icon="plus"
-        label="Tạo phiếu"
-        onPress={() => router.push('/proposals/create')}
-        style={[
-          styles.fab,
-          {
-            backgroundColor: tokens.primary,
-            right: Math.max(16, insets.right + 12),
-          },
-        ]}
-        color={tokens.onPrimary}
-      />
+      {!isWeb ? (
+        <FAB
+          icon="plus"
+          label="Tạo phiếu"
+          onPress={() => router.push('/proposals/create')}
+          style={[
+            styles.fab,
+            {
+              backgroundColor: tokens.primary,
+              right: Math.max(16, insets.right + 12),
+            },
+          ]}
+          color={tokens.onPrimary}
+        />
+      ) : null}
 
       <ConfirmDialog
         visible={Boolean(deletingId)}
@@ -421,16 +618,43 @@ const styles = StyleSheet.create({
   headerBlock: {
     marginBottom: 8,
   },
+  desktopTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 10,
+  },
   searchbar: {
     borderRadius: 12,
     borderWidth: 1,
     marginBottom: 10,
     elevation: 0,
+    height: 48,
+  },
+  searchbarWeb: {
+    flex: 1,
+    marginBottom: 0,
   },
   searchbarInput: {
-    minHeight: 44,
+    minHeight: 0,
+    paddingVertical: 0,
+    fontSize: 15,
+    alignSelf: 'center',
+  },
+  desktopAddBtn: {
+    borderRadius: 12,
+  },
+  desktopAddBtnContent: {
+    height: 48,
+    paddingHorizontal: 6,
   },
   chipRow: {
+    gap: 8,
+    paddingBottom: 10,
+  },
+  chipWrapRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     paddingBottom: 10,
   },

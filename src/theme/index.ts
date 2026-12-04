@@ -44,8 +44,14 @@ export interface SemanticTokens {
   primary: string;
   primarySoft: string;
   onPrimary: string;
+  heroBg: string;
+  heroBorder: string;
+  heroText: string;
+  heroSubText: string;
+  heroChipBg: string;
   info: string;
   infoSoft: string;
+  onInfo: string;
   shortage: string;
   shortageSoft: string;
   sufficient: string;
@@ -85,8 +91,14 @@ export const LightTokens: SemanticTokens = {
   primary: AppPalette.forestPrimary,
   primarySoft: AppPalette.forestSoft,
   onPrimary: AppPalette.white,
+  heroBg: AppPalette.forestPrimary,
+  heroBorder: AppPalette.forestMedium,
+  heroText: AppPalette.white,
+  heroSubText: '#DCFCE7',
+  heroChipBg: 'rgba(255,255,255,0.2)',
   info: AppPalette.info,
   infoSoft: AppPalette.infoSoft,
+  onInfo: AppPalette.white,
   shortage: AppPalette.shortage,
   shortageSoft: AppPalette.shortageSoft,
   sufficient: AppPalette.sufficient,
@@ -122,12 +134,18 @@ export const DarkTokens: SemanticTokens = {
   surfaceMuted: AppPalette.slate800,
   border: '#334155',
   text: '#F8FAFC',
-  textSecondary: '#94A3B8',
+  textSecondary: '#A8B7CC',
   primary: '#22C55E',
   primarySoft: '#14532D',
   onPrimary: '#052E16',
+  heroBg: '#14532D',
+  heroBorder: '#166534',
+  heroText: '#FFFFFF',
+  heroSubText: '#D1FAE5',
+  heroChipBg: 'rgba(255,255,255,0.16)',
   info: '#38BDF8',
   infoSoft: '#0C4A6E',
+  onInfo: '#082F49',
   shortage: '#F87171',
   shortageSoft: '#991B1B',
   sufficient: '#4ADE80',
@@ -169,14 +187,27 @@ export const LightPaperTheme: MD3Theme = {
     onSecondary: AppPalette.white,
     secondaryContainer: AppPalette.infoSoft,
     onSecondaryContainer: '#0C4A6E',
-    background: LightTokens.background,
+    background: LightTokens.surface,
     surface: LightTokens.surface,
     surfaceVariant: LightTokens.surfaceMuted,
     onSurface: LightTokens.text,
     onSurfaceVariant: LightTokens.textSecondary,
-    outline: LightTokens.border,
+    onBackground: LightTokens.text,
+    outline: '#CBD5E1',
+    outlineVariant: LightTokens.border,
+    inverseSurface: '#0F172A',
+    inverseOnSurface: '#F8FAFC',
+    backdrop: 'rgba(15, 23, 42, 0.52)',
     error: AppPalette.shortage,
     errorContainer: AppPalette.shortageSoft,
+    elevation: {
+      level0: 'transparent',
+      level1: '#FFFFFF',
+      level2: '#FFFFFF',
+      level3: '#FFFFFF',
+      level4: '#F8FAFC',
+      level5: '#F1F5F9',
+    },
   },
 };
 
@@ -193,14 +224,27 @@ export const DarkPaperTheme: MD3Theme = {
     onSecondary: '#082F49',
     secondaryContainer: '#0C4A6E',
     onSecondaryContainer: '#E0F2FE',
-    background: DarkTokens.background,
+    background: DarkTokens.surface,
     surface: DarkTokens.surface,
     surfaceVariant: DarkTokens.surfaceMuted,
     onSurface: DarkTokens.text,
     onSurfaceVariant: DarkTokens.textSecondary,
-    outline: DarkTokens.border,
+    onBackground: DarkTokens.text,
+    outline: '#475569',
+    outlineVariant: DarkTokens.border,
+    inverseSurface: '#F1F5F9',
+    inverseOnSurface: '#0F172A',
+    backdrop: 'rgba(2, 6, 23, 0.72)',
     error: '#F87171',
     errorContainer: '#7F1D1D',
+    elevation: {
+      level0: 'transparent',
+      level1: '#0F172A',
+      level2: '#172336',
+      level3: '#1E293B',
+      level4: '#243247',
+      level5: '#2A3A52',
+    },
   },
 };
 

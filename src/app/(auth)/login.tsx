@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthSession } from '@/features/authentication/AuthContext';
@@ -17,19 +17,30 @@ export default function LoginScreen() {
   } = useAuthSession();
   const { tokens } = useAppTheme();
 
+  const isWeb = Platform.OS === 'web';
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: tokens.background }]}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isWeb ? styles.scrollContentWeb : null,
+        ]}
+        showsVerticalScrollIndicator={isWeb}
       >
         {/* Hero Card */}
-        <View style={[styles.hero, { backgroundColor: tokens.primary }]}>
-          <View style={styles.logoCircle}>
-            <MaterialCommunityIcons name="warehouse" size={40} color="#14532D" />
+        <View
+          style={[
+            styles.hero,
+            isWeb ? styles.heroWeb : null,
+            { backgroundColor: tokens.heroBg, borderColor: tokens.heroBorder },
+          ]}
+        >
+          <View style={[styles.logoCircle, isWeb ? styles.logoCircleWeb : null]}>
+            <MaterialCommunityIcons name="warehouse" size={isWeb ? 34 : 40} color="#14532D" />
           </View>
-          <Text style={styles.appName}>FeedStock Manager</Text>
-          <Text style={styles.tagline}>
+          <Text style={[styles.appName, { color: tokens.heroText }]}>FeedStock Manager</Text>
+          <Text style={[styles.tagline, { color: tokens.heroSubText }]}>
             Quản lý đề xuất &amp; theo dõi nhập nguyên liệu chuyên nghiệp
           </Text>
         </View>
@@ -158,10 +169,20 @@ const styles = StyleSheet.create({
     maxWidth: 520,
     alignSelf: 'center',
   },
+  scrollContentWeb: {
+    paddingVertical: 16,
+    gap: 14,
+  },
   hero: {
     borderRadius: 24,
+    borderWidth: 1,
     padding: 26,
     alignItems: 'center',
+  },
+  heroWeb: {
+    borderRadius: 20,
+    paddingVertical: 20,
+    paddingHorizontal: 22,
   },
   logoCircle: {
     width: 74,
@@ -171,6 +192,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
+  },
+  logoCircleWeb: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    marginBottom: 10,
   },
   appName: {
     color: '#FFFFFF',

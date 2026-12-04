@@ -27,10 +27,22 @@ export function ConfirmDialog({
 
   return (
     <Portal>
-      <Dialog visible={visible} onDismiss={onDismiss}>
-        <Dialog.Title>{title}</Dialog.Title>
+      <Dialog
+        visible={visible}
+        onDismiss={onDismiss}
+        style={{
+          borderRadius: 18,
+          width: '92%',
+          maxWidth: 460,
+          alignSelf: 'center',
+          backgroundColor: tokens.surface,
+          borderWidth: 1,
+          borderColor: tokens.border,
+        }}
+      >
+        <Dialog.Title style={{ color: tokens.text }}>{title}</Dialog.Title>
         <Dialog.Content>
-          <Text variant="bodyMedium" style={{ color: tokens.textSecondary }}>
+          <Text variant="bodyMedium" style={{ color: tokens.textSecondary, lineHeight: 21 }}>
             {message}
           </Text>
         </Dialog.Content>

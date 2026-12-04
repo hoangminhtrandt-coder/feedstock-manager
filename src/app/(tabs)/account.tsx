@@ -51,16 +51,17 @@ export default function AccountScreen() {
   };
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: tokens.background }}
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingLeft: Math.max(16, insets.left + 8),
-          paddingRight: Math.max(16, insets.right + 8),
-        },
-      ]}
-    >
+    <View style={{ flex: 1, backgroundColor: tokens.background }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingLeft: Math.max(16, insets.left + 8),
+            paddingRight: Math.max(16, insets.right + 8),
+          },
+        ]}
+      >
       {/* Profile Card */}
       <View
         style={[
@@ -72,8 +73,8 @@ export default function AccountScreen() {
           {user?.photoURL ? (
             <Image source={{ uri: user.photoURL }} style={styles.avatar} />
           ) : (
-            <View style={[styles.avatarFallback, { backgroundColor: tokens.primary }]}>
-              <Text style={styles.avatarInitials}>{initials}</Text>
+            <View style={[styles.avatarFallback, { backgroundColor: tokens.heroBg }]}>
+              <Text style={[styles.avatarInitials, { color: tokens.heroText }]}>{initials}</Text>
             </View>
           )}
           <View style={styles.profileInfo}>
@@ -111,14 +112,16 @@ export default function AccountScreen() {
               styles.onlinePill,
               {
                 backgroundColor: syncStatus.isOnline
-                  ? tokens.sufficientSoft
-                  : tokens.warningSoft,
+                  ? tokens.badgeSufficientBg
+                  : tokens.badgeWarningBg,
               },
             ]}
           >
             <Text
               style={{
-                color: syncStatus.isOnline ? tokens.sufficient : tokens.warning,
+                color: syncStatus.isOnline
+                  ? tokens.badgeSufficientText
+                  : tokens.badgeWarningText,
                 fontSize: 12,
                 fontWeight: '700',
               }}
@@ -210,15 +213,16 @@ export default function AccountScreen() {
         </TouchableOpacity>
       </View>
 
-      <Button
-        mode="outlined"
-        icon="logout"
-        textColor={tokens.shortage}
-        style={[styles.logoutBtn, { borderColor: tokens.shortage }]}
-        onPress={() => setConfirmSignOut(true)}
-      >
-        Đăng xuất an toàn
-      </Button>
+        <Button
+          mode="outlined"
+          icon="logout"
+          textColor={tokens.shortage}
+          style={[styles.logoutBtn, { borderColor: tokens.shortage }]}
+          onPress={() => setConfirmSignOut(true)}
+        >
+          Đăng xuất an toàn
+        </Button>
+      </ScrollView>
 
       <ConfirmDialog
         visible={confirmSignOut}
@@ -240,7 +244,7 @@ export default function AccountScreen() {
       <Snackbar visible={Boolean(snackMsg)} onDismiss={() => setSnackMsg(null)} duration={3000}>
         {snackMsg}
       </Snackbar>
-    </ScrollView>
+    </View>
   );
 }
 

@@ -1,13 +1,16 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuthSession } from '@/features/authentication/AuthContext';
 import { useAppTheme } from '@/theme/ThemeProvider';
 
 export default function TabsLayout() {
   const { tokens } = useAppTheme();
+  const { syncStatus, triggerManualSync } = useAuthSession();
   const insets = useSafeAreaInsets();
+  const isWeb = Platform.OS === 'web';
   const bottomInset = Math.max(8, insets.bottom);
 
   return (
@@ -16,7 +19,7 @@ export default function TabsLayout() {
         headerStyle: {
           backgroundColor: tokens.surface,
           borderBottomColor: tokens.border,
-          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomWidth: isWeb ? 1 : StyleSheet.hairlineWidth,
         },
         headerTintColor: tokens.text,
         headerTitleAlign: 'left',
@@ -26,6 +29,47 @@ export default function TabsLayout() {
           color: tokens.text,
         },
         headerShadowVisible: false,
+        headerRight: isWeb
+          ? () => (
+              <TouchableOpacity
+                activeOpacity={0.75}
+                disabled={syncStatus.isSyncing}
+                onPress={() => void triggerManualSync()}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  marginRight: 16,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: tokens.border,
+                  backgroundColor: tokens.surfaceMuted,
+                  opacity: syncStatus.isSyncing ? 0.65 : 1,
+                }}
+              >
+                <MaterialCommunityIcons
+                  name={syncStatus.isOnline ? 'cloud-sync-outline' : 'cloud-off-outline'}
+                  size={17}
+                  color={syncStatus.isOnline ? tokens.primary : tokens.warning}
+                />
+                <Text
+                  style={{
+                    color: tokens.text,
+                    fontSize: 12,
+                    fontWeight: '700',
+                  }}
+                >
+                  {syncStatus.isSyncing
+                    ? 'Đang đồng bộ...'
+                    : syncStatus.pendingCount > 0
+                      ? `Đồng bộ (${syncStatus.pendingCount})`
+                      : 'Đồng bộ'}
+                </Text>
+              </TouchableOpacity>
+            )
+          : undefined,
         tabBarActiveTintColor: tokens.primary,
         tabBarInactiveTintColor: tokens.textSecondary,
         tabBarLabelPosition: 'below-icon',
@@ -33,13 +77,19 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: tokens.surface,
           borderTopColor: tokens.border,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          height: 56 + bottomInset,
-          paddingBottom: bottomInset,
-          paddingTop: 6,
+          borderTopWidth: isWeb ? 1 : StyleSheet.hairlineWidth,
+          height: isWeb ? 68 : 56 + bottomInset,
+          paddingBottom: isWeb ? 8 : bottomInset,
+          paddingTop: isWeb ? 6 : 6,
         },
+        tabBarItemStyle: isWeb
+          ? {
+              maxWidth: 200,
+              paddingVertical: 2,
+            }
+          : undefined,
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: isWeb ? 12 : 11,
           fontWeight: '700',
         },
       }}

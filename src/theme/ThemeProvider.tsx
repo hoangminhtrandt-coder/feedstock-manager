@@ -6,7 +6,7 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 import { PaperProvider, type MD3Theme } from 'react-native-paper';
 import {
   getThemePreference,
@@ -46,6 +46,56 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
 
   const isDark =
     preference === 'dark' || (preference === 'system' && systemScheme === 'dark');
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') {
+      return;
+    }
+
+    const activeTokens = isDark ? DarkTokens : LightTokens;
+    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+    document.documentElement.style.backgroundColor = activeTokens.background;
+    document.body.style.backgroundColor = activeTokens.background;
+    document.body.style.color = activeTokens.text;
+
+    const styleId = 'feedstock-desktop-theme-css';
+    let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+
+    const thumb = isDark ? 'rgba(148, 163, 184, 0.36)' : 'rgba(100, 116, 139, 0.36)';
+    const thumbHover = isDark ? 'rgba(148, 163, 184, 0.6)' : 'rgba(100, 116, 139, 0.58)';
+    const track = isDark ? 'rgba(15, 23, 42, 0.45)' : 'rgba(226, 232, 240, 0.6)';
+
+    styleEl.textContent = `
+      html, body, #root {
+        background-color: ${activeTokens.background};
+        font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      input:focus, textarea:focus, select:focus {
+        outline: none !important;
+      }
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: ${track};
+        border-radius: 999px;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: ${thumb};
+        border-radius: 999px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: ${thumbHover};
+      }
+    `;
+  }, [isDark]);
 
   const value = useMemo<AppThemeContextValue>(
     () => ({

@@ -14,15 +14,17 @@ export function SyncStatusBanner() {
     return null;
   }
 
-  let bg = tokens.infoSoft;
-  let fg = tokens.info;
+  let bg = tokens.badgeInfoBg;
+  let fg = tokens.badgeInfoText;
+  let border = tokens.info;
   let icon: keyof typeof MaterialCommunityIcons.glyphMap = 'cloud-sync-outline';
   let title = 'Đang đồng bộ dữ liệu...';
   let subtitle = '';
 
   if (!syncStatus.isOnline) {
-    bg = tokens.warningSoft;
-    fg = tokens.warning;
+    bg = tokens.badgeWarningBg;
+    fg = tokens.badgeWarningText;
+    border = tokens.warning;
     icon = 'cloud-off-outline';
     title = 'Đang ngoại tuyến (Offline)';
     subtitle =
@@ -30,19 +32,22 @@ export function SyncStatusBanner() {
         ? `${syncStatus.pendingCount} thay đổi đang chờ mạng để đồng bộ`
         : 'Dữ liệu mới sẽ được lưu cục bộ trên máy';
   } else if (syncStatus.isSyncing) {
-    bg = tokens.infoSoft;
-    fg = tokens.info;
+    bg = tokens.badgeInfoBg;
+    fg = tokens.badgeInfoText;
+    border = tokens.info;
     title = 'Đang đồng bộ lên Firebase...';
     subtitle = `${syncStatus.pendingCount} bản ghi đang xử lý`;
   } else if (syncStatus.failedCount > 0) {
-    bg = tokens.shortageSoft;
-    fg = tokens.shortage;
+    bg = tokens.badgeShortageBg;
+    fg = tokens.badgeShortageText;
+    border = tokens.badgeShortageBorder;
     icon = 'cloud-alert';
     title = `Có ${syncStatus.failedCount} mục đồng bộ lỗi`;
     subtitle = 'Chạm để thử đồng bộ lại ngay';
   } else if (syncStatus.pendingCount > 0) {
-    bg = tokens.warningSoft;
-    fg = tokens.warning;
+    bg = tokens.badgeWarningBg;
+    fg = tokens.badgeWarningText;
+    border = tokens.warning;
     icon = 'cloud-upload-outline';
     title = `${syncStatus.pendingCount} mục chờ đồng bộ`;
     subtitle = syncStatus.lastSyncedAt
@@ -54,7 +59,7 @@ export function SyncStatusBanner() {
     <TouchableOpacity
       activeOpacity={0.8}
       onPress={() => void triggerManualSync()}
-      style={[styles.banner, { backgroundColor: bg, borderColor: fg }]}
+      style={[styles.banner, { backgroundColor: bg, borderColor: border }]}
     >
       {syncStatus.isSyncing ? (
         <ActivityIndicator size={18} color={fg} />

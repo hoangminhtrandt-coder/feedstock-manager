@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
-const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } = require('electron');
 
 const { createDesktopAuthHandler } = require('./authHandler.cjs');
 const { createDesktopSqliteAdapter } = require('./sqliteAdapter.cjs');
@@ -306,13 +306,19 @@ async function createMainWindow() {
   const baseUrl = await startLocalServer();
   const entryUrl = DEV_SERVER_URL || baseUrl;
 
+  const { width: workWidth, height: workHeight } = screen.getPrimaryDisplay().workAreaSize;
+  const initialWidth = Math.min(1280, Math.max(820, workWidth - 40));
+  const initialHeight = Math.min(820, Math.max(580, workHeight - 36));
+
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 820,
-    minWidth: 960,
-    minHeight: 680,
+    width: initialWidth,
+    height: initialHeight,
+    minWidth: Math.min(760, Math.max(640, workWidth - 20)),
+    minHeight: Math.min(540, Math.max(480, workHeight - 20)),
+    center: true,
+    show: false,
     title: 'FeedStock Manager',
-    backgroundColor: '#0B1220',
+    backgroundColor: '#020617',
     icon: resolveWindowIcon(),
     autoHideMenuBar: true,
     webPreferences: {
@@ -321,6 +327,12 @@ async function createMainWindow() {
       nodeIntegration: false,
       sandbox: true,
     },
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+    }
   });
 
   Menu.setApplicationMenu(null);

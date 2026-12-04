@@ -1,5 +1,13 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useState } from 'react';
+import {
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { BarChart, LineChart } from 'react-native-gifted-charts';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -20,7 +28,17 @@ export function ChartSection({
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const chartWidth = Math.max(240, width - 84 - insets.left - insets.right);
+  const isWeb = Platform.OS === 'web';
+  const [stackWidth, setStackWidth] = useState<number>(
+    Math.max(280, (isWeb ? Math.min(width, 1120) : width) - 32 - insets.left - insets.right)
+  );
+  const handleStackLayout = (event: LayoutChangeEvent) => {
+    const measured = Math.floor(event.nativeEvent.layout.width);
+    if (measured > 0 && Math.abs(measured - stackWidth) > 2) {
+      setStackWidth(measured);
+    }
+  };
+  const chartWidth = Math.max(240, stackWidth - 88);
   const activeUnit = selectedIngredientUnit?.trim() || 'Đơn vị';
 
   const dailyData = dataset.dailyReceipts.map((d) => ({
@@ -66,7 +84,7 @@ export function ChartSection({
   }));
 
   return (
-    <View style={styles.stack}>
+    <View style={styles.stack} onLayout={handleStackLayout}>
       {/* 1. Daily receipts */}
       <View style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.border }]}>
         <Text style={[styles.cardTitle, { color: tokens.text }]}>
@@ -84,19 +102,25 @@ export function ChartSection({
             description="Không có giao dịch nào trong khoảng thời gian đã chọn."
           />
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={isWeb}>
             <View style={styles.chartPad}>
               <LineChart
                 data={dailyData}
-                width={Math.max(chartWidth, dailyData.length * 56)}
-                height={180}
+                width={Math.max(chartWidth, dailyData.length * 64)}
+                height={190}
+                initialSpacing={24}
+                endSpacing={28}
+                yAxisLabelWidth={52}
+                xAxisLabelsHeight={26}
                 color={tokens.primary}
                 thickness={3}
                 dataPointsColor={tokens.info}
                 textColor1={tokens.text}
-                textFontSize={10}
-                yAxisTextStyle={{ color: tokens.textSecondary, fontSize: 10 }}
-                xAxisLabelTextStyle={{ color: tokens.textSecondary, fontSize: 10 }}
+                textFontSize={11}
+                textShiftY={-8}
+                textShiftX={-4}
+                yAxisTextStyle={{ color: tokens.textSecondary, fontSize: 11 }}
+                xAxisLabelTextStyle={{ color: tokens.textSecondary, fontSize: 11 }}
                 rulesColor={tokens.border}
                 yAxisColor={tokens.border}
                 xAxisColor={tokens.border}
@@ -127,17 +151,22 @@ export function ChartSection({
             description="Nhập hàng để xem phân bổ theo từng nguyên liệu."
           />
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={isWeb}>
             <View style={styles.chartPad}>
               <BarChart
                 data={ingredientBars}
-                width={Math.max(chartWidth, ingredientBars.length * 64)}
-                height={190}
-                barWidth={30}
-                spacing={28}
+                width={Math.max(chartWidth, ingredientBars.length * 76)}
+                height={200}
+                barWidth={34}
+                spacing={32}
+                initialSpacing={20}
+                endSpacing={24}
+                yAxisLabelWidth={52}
+                xAxisLabelsHeight={28}
                 roundedTop
-                yAxisTextStyle={{ color: tokens.textSecondary, fontSize: 10 }}
-                xAxisLabelTextStyle={{ color: tokens.textSecondary, fontSize: 10 }}
+                topLabelContainerStyle={{ width: 68, marginLeft: -17 }}
+                yAxisTextStyle={{ color: tokens.textSecondary, fontSize: 11 }}
+                xAxisLabelTextStyle={{ color: tokens.textSecondary, fontSize: 11 }}
                 rulesColor={tokens.border}
                 yAxisColor={tokens.border}
                 xAxisColor={tokens.border}
@@ -174,17 +203,21 @@ export function ChartSection({
             description="Tạo phiếu đề xuất trong kỳ này để so sánh tiến độ."
           />
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={isWeb}>
             <View style={styles.chartPad}>
               <BarChart
                 data={comparisonBars}
-                width={Math.max(chartWidth, dataset.proposedVsReceived.length * 76)}
-                height={190}
-                barWidth={20}
-                spacing={26}
+                width={Math.max(chartWidth, dataset.proposedVsReceived.length * 88)}
+                height={200}
+                barWidth={22}
+                spacing={30}
+                initialSpacing={20}
+                endSpacing={24}
+                yAxisLabelWidth={52}
+                xAxisLabelsHeight={28}
                 roundedTop
-                yAxisTextStyle={{ color: tokens.textSecondary, fontSize: 10 }}
-                xAxisLabelTextStyle={{ color: tokens.textSecondary, fontSize: 10 }}
+                yAxisTextStyle={{ color: tokens.textSecondary, fontSize: 11 }}
+                xAxisLabelTextStyle={{ color: tokens.textSecondary, fontSize: 11 }}
                 rulesColor={tokens.border}
                 yAxisColor={tokens.border}
                 xAxisColor={tokens.border}
@@ -212,17 +245,22 @@ export function ChartSection({
             description="Không có giao dịch nhập nào trong giai đoạn đã chọn."
           />
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={isWeb}>
             <View style={styles.chartPad}>
               <BarChart
                 data={monthlyBars}
-                width={Math.max(chartWidth, monthlyBars.length * 72)}
-                height={180}
-                barWidth={32}
-                spacing={32}
+                width={Math.max(chartWidth, monthlyBars.length * 82)}
+                height={195}
+                barWidth={34}
+                spacing={34}
+                initialSpacing={20}
+                endSpacing={24}
+                yAxisLabelWidth={52}
+                xAxisLabelsHeight={28}
                 roundedTop
-                yAxisTextStyle={{ color: tokens.textSecondary, fontSize: 10 }}
-                xAxisLabelTextStyle={{ color: tokens.textSecondary, fontSize: 10 }}
+                topLabelContainerStyle={{ width: 68, marginLeft: -17 }}
+                yAxisTextStyle={{ color: tokens.textSecondary, fontSize: 11 }}
+                xAxisLabelTextStyle={{ color: tokens.textSecondary, fontSize: 11 }}
                 rulesColor={tokens.border}
                 yAxisColor={tokens.border}
                 xAxisColor={tokens.border}
@@ -255,14 +293,15 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   chartPad: {
-    paddingTop: 14,
-    paddingRight: 16,
-    paddingBottom: 6,
+    paddingTop: 22,
+    paddingRight: 20,
+    paddingBottom: 10,
   },
   barTopLabel: {
-    fontSize: 10,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '700',
     marginBottom: 4,
+    textAlign: 'center',
   },
   legendRow: {
     flexDirection: 'row',

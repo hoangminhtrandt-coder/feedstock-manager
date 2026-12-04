@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -33,6 +34,7 @@ export default function HomeDashboardScreen() {
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const isWeb = Platform.OS === 'web';
   const isLandscape = width > height;
   const kpiCardWidth = isLandscape ? '23.8%' : '48.5%';
   const { proposals, loading: loadingProposals, reload: reloadProposals } = useProposals();
@@ -79,23 +81,30 @@ export default function HomeDashboardScreen() {
       }
     >
       {/* Header Welcome */}
-      <View style={[styles.heroCard, { backgroundColor: tokens.primary }]}>
+      <View
+        style={[
+          styles.heroCard,
+          { backgroundColor: tokens.heroBg, borderColor: tokens.heroBorder },
+        ]}
+      >
         <View style={styles.heroTop}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.greeting}>Xin chào,</Text>
-            <Text style={styles.userName} numberOfLines={1}>
+            <Text style={[styles.greeting, { color: tokens.heroSubText }]}>Xin chào,</Text>
+            <Text style={[styles.userName, { color: tokens.heroText }]} numberOfLines={1}>
               {user?.displayName ?? 'Người dùng'}
             </Text>
           </View>
           <TouchableOpacity
             onPress={() => router.push('/receipts/history')}
-            style={styles.historyChip}
+            style={[styles.historyChip, { backgroundColor: tokens.heroChipBg }]}
           >
-            <MaterialCommunityIcons name="history" size={16} color="#FFFFFF" />
-            <Text style={styles.historyChipText}>Lịch sử nhập</Text>
+            <MaterialCommunityIcons name="history" size={16} color={tokens.heroText} />
+            <Text style={[styles.historyChipText, { color: tokens.heroText }]}>
+              Lịch sử nhập
+            </Text>
           </TouchableOpacity>
         </View>
-        <Text style={styles.heroSub}>
+        <Text style={[styles.heroSub, { color: tokens.heroSubText }]}>
           Theo dõi tiến độ nhập nguyên liệu theo từng kỳ đề xuất chính xác và đồng bộ đa thiết bị.
         </Text>
       </View>
@@ -255,8 +264,12 @@ function KpiCard({
       onPress={onPress}
       style={[
         styles.kpiCard,
+        Platform.OS === 'web'
+          ? styles.kpiCardWeb
+          : {
+              width: cardWidth,
+            },
         {
-          width: cardWidth,
           backgroundColor: tokens.surface,
           borderColor: tokens.border,
         },
@@ -281,6 +294,7 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     borderRadius: 18,
+    borderWidth: 1,
     padding: 18,
     marginBottom: 14,
   },
@@ -331,6 +345,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     padding: 14,
+  },
+  kpiCardWeb: {
+    width: undefined,
+    flex: 1,
+    minWidth: 190,
   },
   kpiIcon: {
     width: 36,

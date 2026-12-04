@@ -51,6 +51,12 @@ export function ProposalCard({
         <Menu
           visible={menuVisible}
           onDismiss={() => setMenuVisible(false)}
+          contentStyle={{
+            backgroundColor: tokens.surfaceElevated,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: tokens.border,
+          }}
           anchor={
             <IconButton
               icon="dots-vertical"

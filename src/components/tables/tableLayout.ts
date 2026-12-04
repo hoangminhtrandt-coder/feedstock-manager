@@ -9,6 +9,10 @@ export interface ResponsiveTableLayout {
   fontScale: 'compact' | 'normal' | 'comfortable';
 }
 
+export interface ResponsiveTableLayoutOptions {
+  desktop?: boolean;
+}
+
 const MIN_INGREDIENT_W = 64;
 const MIN_PROPOSED_W = 44;
 const MIN_DATE_W_COMPACT = 42;
@@ -19,15 +23,26 @@ const STICKY_DIVIDER_PX = 2;
 
 export function computeResponsiveTableLayout(
   containerWidth: number,
-  dateCount: number
+  dateCount: number,
+  options?: ResponsiveTableLayoutOptions
 ): ResponsiveTableLayout {
+  const isDesktop = Boolean(options?.desktop);
   const safeContainer = Math.max(280, Math.floor(containerWidth));
   const availableWidth = safeContainer - STICKY_DIVIDER_PX;
 
-  const minDate = dateCount > 4 ? MIN_DATE_W_WIDE : MIN_DATE_W_COMPACT;
-  const minNote = dateCount > 4 ? MIN_NOTE_W_WIDE : MIN_NOTE_W_COMPACT;
-  const minTotal =
-    MIN_INGREDIENT_W + MIN_PROPOSED_W + dateCount * minDate + minNote;
+  const minIngredient = isDesktop ? 128 : MIN_INGREDIENT_W;
+  const minProposed = isDesktop ? 76 : MIN_PROPOSED_W;
+  const minDate = isDesktop
+    ? 74
+    : dateCount > 4
+      ? MIN_DATE_W_WIDE
+      : MIN_DATE_W_COMPACT;
+  const minNote = isDesktop
+    ? 148
+    : dateCount > 4
+      ? MIN_NOTE_W_WIDE
+      : MIN_NOTE_W_COMPACT;
+  const minTotal = minIngredient + minProposed + dateCount * minDate + minNote;
 
   if (minTotal <= availableWidth) {
     const extra = availableWidth - minTotal;
@@ -37,8 +52,8 @@ export function computeResponsiveTableLayout(
     const wNote = 1.95;
     const totalWeight = wIng + wProp + dateCount * wDate + wNote;
 
-    const ingredientWidth = Math.floor(MIN_INGREDIENT_W + (extra * wIng) / totalWeight);
-    const proposedWidth = Math.floor(MIN_PROPOSED_W + (extra * wProp) / totalWeight);
+    const ingredientWidth = Math.floor(minIngredient + (extra * wIng) / totalWeight);
+    const proposedWidth = Math.floor(minProposed + (extra * wProp) / totalWeight);
     const dateWidth =
       dateCount > 0
         ? Math.floor(minDate + (extra * wDate) / totalWeight)
@@ -51,7 +66,7 @@ export function computeResponsiveTableLayout(
     const scrollableTotalWidth = dateCount * dateWidth + noteWidth;
 
     let fontScale: ResponsiveTableLayout['fontScale'] = 'normal';
-    if (safeContainer >= 560) {
+    if (isDesktop || safeContainer >= 560) {
       fontScale = 'comfortable';
     } else if (dateCount >= 3 && safeContainer < 410) {
       fontScale = 'compact';
@@ -70,10 +85,10 @@ export function computeResponsiveTableLayout(
   }
 
   // Many columns beyond screen width: keep readable fixed minimums and scroll horizontally
-  const ingredientWidth = 92;
-  const proposedWidth = 60;
-  const dateWidth = 64;
-  const noteWidth = 114;
+  const ingredientWidth = isDesktop ? 148 : 92;
+  const proposedWidth = isDesktop ? 84 : 60;
+  const dateWidth = isDesktop ? 82 : 64;
+  const noteWidth = isDesktop ? 156 : 114;
 
   return {
     ingredientWidth,
@@ -83,6 +98,6 @@ export function computeResponsiveTableLayout(
     needsHorizontalScroll: true,
     stickyTotalWidth: ingredientWidth + proposedWidth,
     scrollableTotalWidth: dateCount * dateWidth + noteWidth,
-    fontScale: 'compact',
+    fontScale: isDesktop ? 'comfortable' : 'compact',
   };
 }

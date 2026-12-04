@@ -328,6 +328,9 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 16,
     paddingBottom: 32,
+    width: '100%',
+    maxWidth: 1120,
+    alignSelf: 'center',
   },
   filterSection: {
     marginBottom: 10,

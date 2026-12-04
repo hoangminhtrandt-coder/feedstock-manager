@@ -151,11 +151,15 @@ export default function ProposalTrackingScreen() {
     setExportingType(kind);
     try {
       if (kind === 'excel') {
-        await shareProposalExcelReport(matrix);
-        setSnackMsg('Đã xuất file Excel (.xlsx) thành công');
+        const res = await shareProposalExcelReport(matrix);
+        setSnackMsg(
+          res === 'canceled' ? 'Đã hủy lưu báo cáo Excel' : 'Đã xuất file Excel (.xlsx) thành công'
+        );
       } else {
-        await shareProposalPdfReport(matrix);
-        setSnackMsg('Đã xuất báo cáo PDF thành công');
+        const res = await shareProposalPdfReport(matrix);
+        setSnackMsg(
+          res === 'canceled' ? 'Đã hủy lưu báo cáo PDF' : 'Đã xuất báo cáo PDF thành công'
+        );
       }
     } catch (err) {
       setSnackMsg(
@@ -458,6 +462,9 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 100,
     gap: 14,
+    width: '100%',
+    maxWidth: 1200,
+    alignSelf: 'center',
   },
   headerCard: {
     borderRadius: 16,

@@ -414,6 +414,9 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 16,
     paddingBottom: 96,
+    width: '100%',
+    maxWidth: 1120,
+    alignSelf: 'center',
   },
   headerBlock: {
     marginBottom: 8,

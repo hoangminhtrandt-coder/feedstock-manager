@@ -39,6 +39,10 @@ export function KeyboardSafeView({
     setCurrentHeight(nextHeight);
   };
 
+  if (Platform.OS === 'web') {
+    return <View style={[{ flex: 1 }, style]}>{children}</View>;
+  }
+
   if (Platform.OS === 'ios') {
     return (
       <KeyboardAvoidingView

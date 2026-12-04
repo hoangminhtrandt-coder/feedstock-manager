@@ -316,8 +316,50 @@ export function buildProposalPdfHtml(matrix: TrackingMatrix): string {
 export async function exportProposalToPdf(matrix: TrackingMatrix): Promise<string> {
   const html = buildProposalPdfHtml(matrix);
   const isLandscape = matrix.dateColumns.length > 3;
+  const filename = buildProposalReportFilename(
+    matrix.proposal.title,
+    matrix.proposal.createdAt,
+    'pdf'
+  );
 
   if (Platform.OS === 'web') {
+    const desktopBridge =
+      typeof window !== 'undefined' ? window.feedstockDesktop : undefined;
+    if (desktopBridge?.isDesktop) {
+      const saved = await desktopBridge.exportPdf({
+        html,
+        suggestedFilename: filename,
+        landscape: isLandscape,
+      });
+      return saved.canceled || !saved.filePath ? 'canceled' : saved.filePath;
+    }
+
+    if (typeof document !== 'undefined') {
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.srcdoc = html;
+      document.body.appendChild(iframe);
+      await new Promise<void>((resolve) => {
+        iframe.onload = () => {
+          try {
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+          } finally {
+            setTimeout(() => {
+              iframe.remove();
+            }, 1000);
+            resolve();
+          }
+        };
+      });
+      return 'printed';
+    }
+
     await Print.printAsync({ html });
     return 'printed';
   }
@@ -329,11 +371,6 @@ export async function exportProposalToPdf(matrix: TrackingMatrix): Promise<strin
     height: isLandscape ? 595 : 842,
   });
 
-  const filename = buildProposalReportFilename(
-    matrix.proposal.title,
-    matrix.proposal.createdAt,
-    'pdf'
-  );
   const sourceFile = new File(uri);
   const targetFile = new File(Paths.cache, filename);
   if (targetFile.exists) {

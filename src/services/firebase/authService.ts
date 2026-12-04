@@ -18,6 +18,7 @@ import { Platform } from 'react-native';
 import { upsertUserProfileLocal } from '@/database/sqlite/repositories';
 import {
   getFirebaseAuth,
+  getFirebaseEnvConfig,
   getGoogleOAuthConfig,
   isFirebaseConfigured,
 } from '@/services/firebase/config';
@@ -106,9 +107,31 @@ export async function signInWithGoogleAccount(): Promise<UserProfile> {
   const auth = getFirebaseAuth();
 
   if (Platform.OS === 'web') {
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
-    const result = await signInWithPopup(auth, provider);
+    const desktopBridge =
+      typeof window !== 'undefined' ? window.feedstockDesktop : undefined;
+
+    let result;
+    if (desktopBridge?.isDesktop) {
+      const envConfig = getFirebaseEnvConfig();
+      const tokens = await desktopBridge.auth.startGoogleSignIn({
+        apiKey: envConfig.apiKey,
+        authDomain: envConfig.authDomain,
+        projectId: envConfig.projectId,
+        storageBucket: envConfig.storageBucket || undefined,
+        messagingSenderId: envConfig.messagingSenderId || undefined,
+        appId: envConfig.appId || undefined,
+      });
+      const credential = GoogleAuthProvider.credential(
+        tokens.idToken ?? null,
+        tokens.accessToken ?? null
+      );
+      result = await signInWithCredential(auth, credential);
+    } else {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      result = await signInWithPopup(auth, provider);
+    }
+
     const profile = mapAuthUserToProfile(result.user);
     await upsertUserProfileLocal(profile, false);
     await ensureUserProfileRemote(profile);

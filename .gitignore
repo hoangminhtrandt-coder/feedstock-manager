@@ -41,6 +41,7 @@ GoogleService-Info.plist
 
 example
 
-# generated native folders
+# generated native & desktop folders
 /ios
 /android
+/desktop-dist

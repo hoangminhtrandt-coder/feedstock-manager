@@ -1,4 +1,4 @@
-name: Build Android APK & iOS IPA
+name: Build Android, iOS & Windows
 
 on:
   push:
@@ -16,6 +16,11 @@ on:
         default: true
       build_ios:
         description: 'Build iOS IPA'
+        required: false
+        type: boolean
+        default: true
+      build_windows:
+        description: 'Build Windows EXE'
         required: false
         type: boolean
         default: true
@@ -363,9 +368,82 @@ jobs:
           path: artifacts/*.ipa
           retention-days: 30
 
+  build-windows:
+    name: Build Windows EXE
+    needs: verify
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows == true }}
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Ensure Electron binary present
+        shell: bash
+        run: |
+          if [ ! -f "node_modules/electron/dist/electron.exe" ]; then
+            node node_modules/electron/install.js
+          fi
+
+      - name: Prepare .env for Desktop web bundle
+        shell: bash
+        env:
+          ENV_FILE_SECRET: ${{ secrets.ENV_FILE }}
+        run: |
+          if [ -n "$ENV_FILE_SECRET" ]; then
+            printf '%s\n' "$ENV_FILE_SECRET" | tr -d '\r' > .env
+          else
+            cat << 'EOF' > .env
+          EXPO_PUBLIC_APP_ENV=${{ secrets.EXPO_PUBLIC_APP_ENV || 'production' }}
+          EXPO_PUBLIC_FIREBASE_API_KEY=${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
+          EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=${{ secrets.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+          EXPO_PUBLIC_FIREBASE_PROJECT_ID=${{ secrets.EXPO_PUBLIC_FIREBASE_PROJECT_ID }}
+          EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=${{ secrets.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+          EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${{ secrets.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+          EXPO_PUBLIC_FIREBASE_APP_ID=${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID }}
+          EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID=${{ secrets.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID }}
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+          EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=${{ secrets.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID }}
+          EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME=${{ secrets.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME }}
+          EXPO_PUBLIC_ANDROID_PACKAGE=${{ secrets.EXPO_PUBLIC_ANDROID_PACKAGE || 'com.feedstockmanager.app' }}
+          EXPO_PUBLIC_IOS_BUNDLE_ID=${{ secrets.EXPO_PUBLIC_IOS_BUNDLE_ID || 'com.feedstockmanager.app' }}
+          EOF
+          fi
+
+      - name: Export web bundle & package Windows EXE (NSIS + Portable)
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npm run desktop:build:win
+
+      - name: Collect Windows EXE Artifacts
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          cp desktop-dist/*.exe artifacts/
+          ls -lh artifacts/
+          echo "### Windows Desktop Built (.exe)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Bản cài đặt (Setup .exe): dành cho cài đặt lâu dài trên Windows." >> "$GITHUB_STEP_SUMMARY"
+          echo "- Bản Portable (.exe): chạy trực tiếp không cần cài đặt." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Windows EXE Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeedStockManager-Windows-EXE
+          path: artifacts/*.exe
+          retention-days: 30
+
   release:
     name: Create GitHub Release (on Tag v*)
-    needs: [build-android, build-ios]
+    needs: [build-android, build-ios, build-windows]
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
@@ -381,6 +459,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: FeedStockManager-iOS-IPA
+          path: release-assets
+
+      - name: Download Windows EXE
+        uses: actions/download-artifact@v4
+        with:
+          name: FeedStockManager-Windows-EXE
           path: release-assets
 
       - name: Publish Release

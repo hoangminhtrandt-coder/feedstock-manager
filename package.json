@@ -52,6 +52,8 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.11",
     "@types/react": "~19.3.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "jest": "^30.5.2",
     "jest-expo": "^58.0.16",
     "typescript": "~6.0.3"
@@ -65,7 +67,59 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "desktop:export": "node ./scripts/export-desktop-web.mjs",
+    "desktop:start": "node ./scripts/start-desktop.mjs",
+    "desktop:build:dir": "npm run desktop:export && electron-builder --win dir --x64",
+    "desktop:build:win": "npm run desktop:export && electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "com.hoangminhtran.feedstockmanager",
+    "productName": "FeedStock Manager",
+    "asar": true,
+    "npmRebuild": false,
+    "extraMetadata": {
+      "main": "desktop/main.cjs"
+    },
+    "directories": {
+      "output": "desktop-dist"
+    },
+    "files": [
+      "desktop/**/*",
+      "dist/**/*",
+      "assets/images/icon.png",
+      "assets/images/favicon.png",
+      "!node_modules/**/*"
+    ],
+    "win": {
+      "icon": "assets/images/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "FeedStock Manager",
+      "artifactName": "FeedStockManager-Setup-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "FeedStockManager-Portable-${version}-${arch}.${ext}"
+    }
   },
   "private": true
 }

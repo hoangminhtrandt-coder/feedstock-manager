@@ -220,6 +220,16 @@ export async function exportProposalToExcel(matrix: TrackingMatrix): Promise<str
   );
 
   if (Platform.OS === 'web') {
+    const desktopBridge =
+      typeof window !== 'undefined' ? window.feedstockDesktop : undefined;
+    if (desktopBridge?.isDesktop) {
+      const saved = await desktopBridge.exportExcel({
+        data: bytes,
+        suggestedFilename: filename,
+      });
+      return saved.canceled || !saved.filePath ? 'canceled' : saved.filePath;
+    }
+
     const blob = new Blob([bytes.buffer as ArrayBuffer], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });

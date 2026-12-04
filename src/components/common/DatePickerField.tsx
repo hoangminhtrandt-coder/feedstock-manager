@@ -162,14 +162,36 @@ export function DatePickerField({
               ]}
             >
               <Text style={[styles.modalTitle, { color: tokens.text }]}>{label}</Text>
+              {React.createElement('input', {
+                type: 'date',
+                value: isValidDateKey(webDraft) ? webDraft : '',
+                min: minimumDate,
+                max: maximumDate,
+                onChange: (e: { target: { value: string } }) => setWebDraft(e.target.value),
+                style: {
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  border: `1px solid ${tokens.border}`,
+                  backgroundColor: isDark ? '#0B1220' : '#F8FAFC',
+                  color: tokens.text,
+                  colorScheme: isDark ? 'dark' : 'light',
+                  fontSize: 15,
+                  outline: 'none',
+                },
+              })}
               <TextInput
                 mode="outlined"
-                label="Định dạng YYYY-MM-DD"
+                label="Hoặc nhập YYYY-MM-DD"
                 value={webDraft}
                 onChangeText={setWebDraft}
                 placeholder="2026-11-28"
               />
               <View style={styles.modalActions}>
+                <Button onPress={() => setWebDraft(toHoChiMinhDateKey(new Date()))}>
+                  Hôm nay
+                </Button>
                 <Button onPress={() => setOpen(false)}>Hủy</Button>
                 <Button
                   mode="contained"

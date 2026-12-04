@@ -206,6 +206,9 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 32,
+    width: '100%',
+    maxWidth: 1120,
+    alignSelf: 'center',
   },
   filterHeading: {
     fontSize: 13,

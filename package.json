@@ -70,12 +70,13 @@
     "test:watch": "jest --watch",
     "desktop:export": "node ./scripts/export-desktop-web.mjs",
     "desktop:start": "node ./scripts/start-desktop.mjs",
-    "desktop:build:dir": "npm run desktop:export && electron-builder --win dir --x64",
-    "desktop:build:win": "npm run desktop:export && electron-builder --win --x64"
+    "desktop:build:dir": "npm run desktop:export && electron-builder --win dir --x64 --publish never",
+    "desktop:build:win": "npm run desktop:export && electron-builder --win --x64 --publish never"
   },
   "build": {
     "appId": "com.hoangminhtran.feedstockmanager",
     "productName": "FeedStock Manager",
+    "publish": null,
     "asar": true,
     "npmRebuild": false,
     "extraMetadata": {
